@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
+import { mensajeDeError } from '../../core/utils/api-error';
 
 @Component({
   selector: 'app-login',
@@ -48,9 +49,9 @@ export class LoginComponent {
         this.cargando.set(false);
         this.router.navigateByUrl(this.returnUrl() ?? '/');
       },
-      error: (err: Error) => {
+      error: (err: unknown) => {
         this.cargando.set(false);
-        this.errorLogin.set(err.message);
+        this.errorLogin.set(mensajeDeError(err));
       },
     });
   }
