@@ -17,7 +17,6 @@ export const CUENTAS_MOCK: CuentaMock[] = [
       ciudad: 'Campanillas, Málaga',
       foto: null,
       creadoEn: '2026-11-04T13:00:00.000Z',
-      actualizadoEn: '2026-11-04T13:00:00.000Z',
     },
   },
   {
@@ -31,7 +30,6 @@ export const CUENTAS_MOCK: CuentaMock[] = [
       ciudad: 'Teatinos, Málaga',
       foto: null,
       creadoEn: '2026-11-04T13:00:00.000Z',
-      actualizadoEn: '2026-11-04T13:00:00.000Z',
     },
   },
 ];

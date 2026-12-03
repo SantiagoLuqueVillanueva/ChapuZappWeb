@@ -1,11 +1,24 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, delay, of, throwError } from 'rxjs';
-import { CitaAgenda, CitaCliente, EstadoCita, NuevaCita, TipoCitas } from '../../shared/models/cita.model';
+import {
+  CitaAgenda,
+  CitaCliente,
+  EstadoCita,
+  NuevaCita,
+  TipoCitas,
+} from '../../shared/models/cita.model';
 import { Franja } from '../../shared/models/franja.model';
 import { Horario, TramoHorario } from '../../shared/models/horario.model';
 import { Servicio } from '../../shared/models/servicio.model';
 import { AuthService } from './auth.service';
-import { CITAS_MOCK, HORARIO_MOCK, PROFESIONALES_MOCK, ProfesionalMock, SERVICIOS_MOCK, ServicioMock } from './citas.mock';
+import {
+  CITAS_MOCK,
+  HORARIO_MOCK,
+  PROFESIONALES_MOCK,
+  ProfesionalMock,
+  SERVICIOS_MOCK,
+  ServicioMock,
+} from './citas.mock';
 
 const RETARDO_MS = 600;
 const UNA_HORA_MS = 60 * 60 * 1000;
@@ -144,7 +157,7 @@ export class CitasService {
     });
   }
 
-   guardarHorario(tramos: TramoHorario[]): Observable<Horario[]> {
+  guardarHorario(tramos: TramoHorario[]): Observable<Horario[]> {
     return this.responder(() => {
       const profesionalId = this.profesionalActual().idProfesional;
       const guardado = tramos.map((t, i) => ({ ...t, idHorario: i + 1, profesionalId }));
