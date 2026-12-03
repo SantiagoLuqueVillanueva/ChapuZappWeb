@@ -1,7 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Observable, delay, of, tap, throwError } from 'rxjs';
 import { LoginRequest, LoginResponse, RegisterRequest } from '../../shared/models/auth.model';
-import { Usuario } from '../../shared/models/usuario.model';
+import { UpdateMeRequest, Usuario } from '../../shared/models/usuario.model';
+import { errorApi, errorValidacion } from '../utils/api-error';
 import { CUENTAS_MOCK } from './auth.mock';
 
 const CLAVE_TOKEN = 'chapuzapp_token';
@@ -22,7 +23,7 @@ export class AuthService {
       (c) => c.usuario.email === datos.email && c.password === datos.password,
     );
     if (!cuenta) {
-      return throwError(() => new Error('Credenciales inválidas'));
+      return throwError(() => errorApi(401, 'Credenciales inválidas'));
     }
     const respuesta: LoginResponse = { token: 'token-simulado', usuario: cuenta.usuario };
     return of(respuesta).pipe(
@@ -32,8 +33,13 @@ export class AuthService {
   }
 
   registro(datos: RegisterRequest): Observable<Usuario> {
+    if (datos.password.length < 8) {
+      return throwError(() =>
+        errorValidacion({ password: ['La contraseña debe tener al menos 8 caracteres'] }),
+      );
+    }
     if (this.cuentas.some((c) => c.usuario.email === datos.email)) {
-      return throwError(() => new Error('Email ya registrado'));
+      return throwError(() => errorApi(409, 'Email ya registrado'));
     }
     const ahora = new Date().toISOString();
     const nuevo: Usuario = {
@@ -45,18 +51,17 @@ export class AuthService {
       ciudad: null,
       foto: null,
       creadoEn: ahora,
-      actualizadoEn: ahora,
     };
     this.cuentas.push({ usuario: nuevo, password: datos.password });
     return of(nuevo).pipe(delay(RETARDO_MS));
   }
 
-  actualizarPerfil(cambios: Partial<Usuario>): Observable<Usuario> {
+  actualizarPerfil(cambios: UpdateMeRequest): Observable<Usuario> {
     const actual = this.usuarioActual();
     if (!actual) {
-      return throwError(() => new Error('No hay sesión iniciada'));
+      return throwError(() => errorApi(401, 'No autorizado'));
     }
-    const actualizado: Usuario = { ...actual, ...cambios, actualizadoEn: new Date().toISOString() };
+    const actualizado: Usuario = { ...actual, ...cambios };
     return of(actualizado).pipe(
       delay(RETARDO_MS),
       tap((u) => {

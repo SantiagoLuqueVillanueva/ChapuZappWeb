@@ -9,5 +9,11 @@ export interface Usuario {
   ciudad: string | null;
   foto: string | null;
   creadoEn: string;
-  actualizadoEn: string;
+}
+
+export interface UpdateMeRequest {
+  nombre?: string;
+  telefono?: string;
+  ciudad?: string;
+  foto?: string;
 }

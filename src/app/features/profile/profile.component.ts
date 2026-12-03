@@ -5,6 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
+import { mensajeDeError } from '../../core/utils/api-error';
 
 const PATRON_TELEFONO = /^(\+34)?\s?[6-9](\s?\d){8}$/;
 
@@ -20,10 +21,11 @@ export class ProfileComponent {
 
   usuario = computed(() => this.auth.usuario()!);
   guardado = signal(false);
+  errorGuardar = signal<string | null>(null);
 
   form = this.fb.nonNullable.group({
     nombre: [this.usuario().nombre, [Validators.required, Validators.minLength(2)]],
-    email: [this.usuario().email, [Validators.required, Validators.email]],
+    email: [{ value: this.usuario().email, disabled: true }],
     telefono: [
       this.usuario().telefono ?? '',
       [Validators.required, Validators.pattern(PATRON_TELEFONO)],
@@ -41,14 +43,19 @@ export class ProfileComponent {
     return null;
   }
 
-  guardar(): void {
-    if (this.form.invalid || this.form.pristine) return;
-    this.auth.actualizarPerfil(this.form.getRawValue()).subscribe(() => {
+ guardar(): void {
+  if (this.form.invalid || this.form.pristine) return;
+  const { nombre, telefono, ciudad } = this.form.getRawValue();
+  this.errorGuardar.set(null);
+  this.auth.actualizarPerfil({ nombre, telefono, ciudad }).subscribe({
+    next: () => {
       this.form.markAsPristine();
       this.guardado.set(true);
       setTimeout(() => this.guardado.set(false), 3000);
-    });
-  }
+    },
+    error: (err: unknown) => this.errorGuardar.set(mensajeDeError(err)),
+  });
+}
 
   cancelar(): void {
     const u = this.usuario();
