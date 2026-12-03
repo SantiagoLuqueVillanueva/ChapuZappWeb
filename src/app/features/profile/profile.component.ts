@@ -43,19 +43,19 @@ export class ProfileComponent {
     return null;
   }
 
- guardar(): void {
-  if (this.form.invalid || this.form.pristine) return;
-  const { nombre, telefono, ciudad } = this.form.getRawValue();
-  this.errorGuardar.set(null);
-  this.auth.actualizarPerfil({ nombre, telefono, ciudad }).subscribe({
-    next: () => {
-      this.form.markAsPristine();
-      this.guardado.set(true);
-      setTimeout(() => this.guardado.set(false), 3000);
-    },
-    error: (err: unknown) => this.errorGuardar.set(mensajeDeError(err)),
-  });
-}
+  guardar(): void {
+    if (this.form.invalid || this.form.pristine) return;
+    const { nombre, telefono, ciudad } = this.form.getRawValue();
+    this.errorGuardar.set(null);
+    this.auth.actualizarPerfil({ nombre, telefono, ciudad }).subscribe({
+      next: () => {
+        this.form.markAsPristine();
+        this.guardado.set(true);
+        setTimeout(() => this.guardado.set(false), 3000);
+      },
+      error: (err: unknown) => this.errorGuardar.set(mensajeDeError(err)),
+    });
+  }
 
   cancelar(): void {
     const u = this.usuario();
