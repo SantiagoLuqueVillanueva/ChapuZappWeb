@@ -8,6 +8,7 @@ import { RegisterRequest } from '../../shared/models/auth.model';
 import { contrasenasIguales } from '../../shared/validators/contrasenas-iguales.validator';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
+import { mensajeDeError } from '../../core/utils/api-error';
 
 @Component({
   selector: 'app-register',
@@ -68,9 +69,9 @@ export class RegisterComponent {
           this.cargando.set(false);
           this.router.navigate(['/']);
         },
-        error: (err: Error) => {
+        error: (err: unknown) => {
           this.cargando.set(false);
-          this.errorRegistro.set(err.message);
+          this.errorRegistro.set(mensajeDeError(err));
         },
       });
   }
