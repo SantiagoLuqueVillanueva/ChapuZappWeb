@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
-import { CitaCliente, TipoCitas } from '../../shared/models/cita.model';
+import { CitaDetalle, TipoCitas } from '../../shared/models/cita.model';
 
 type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
 
@@ -149,9 +149,9 @@ export class AppointmentsComponent {
 
   estado: 'cargando' | 'error' | 'listo' = 'cargando';
   pestana: TipoCitas = 'proximas';
-  citas: CitaCliente[] = [];
+  citas: CitaDetalle[] = [];
 
-  citaACancelar: CitaCliente | null = null;
+  citaACancelar: CitaDetalle | null = null;
   cancelando = false;
   errorCancelar = false;
 
@@ -187,13 +187,13 @@ export class AppointmentsComponent {
     this.cargar();
   }
 
-  etiqueta(cita: CitaCliente): Etiqueta {
+  etiqueta(cita: CitaDetalle): Etiqueta {
     if (cita.estado === 'CANCELADA') return 'Cancelada';
     if (cita.estado === 'PENDIENTE') return 'Pendiente';
     return new Date(cita.inicio) > new Date() ? 'Confirmada' : 'Completada';
   }
 
-  pedirCancelar(cita: CitaCliente): void {
+  pedirCancelar(cita: CitaDetalle): void {
     this.errorCancelar = false;
     this.citaACancelar = cita;
   }
