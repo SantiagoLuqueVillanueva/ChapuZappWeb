@@ -1,13 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, delay, of, throwError } from 'rxjs';
-import {
-  CitaAgenda,
-  CitaCliente,
-  EstadoCita,
-  NuevaCita,
-  TipoCitas,
-} from '../../shared/models/cita.model';
-import { Franja } from '../../shared/models/franja.model';
+import { Cita, CitaAgenda, CitaDetalle, EstadoCita, NuevaCitaReserva, TipoCitas } from '../../shared/models/cita.model';
+import { DisponibilidadReserva } from '../../shared/models/franja.model';
 import { Horario, TramoHorario } from '../../shared/models/horario.model';
 import { Servicio } from '../../shared/models/servicio.model';
 import { AuthService } from './auth.service';
@@ -36,7 +30,7 @@ export class CitasService {
 
   // ---- Cliente ----
 
-  misCitas(tipo?: TipoCitas): Observable<CitaCliente[]> {
+  misCitas(tipo?: TipoCitas): Observable<CitaDetalle[]> {
     return this.responder(() => {
       const clienteId = this.usuarioId();
       const suyas = this.citas.filter((cita) => cita.clienteId === clienteId);
@@ -48,17 +42,17 @@ export class CitasService {
         .sort((a, b) => b.inicio.localeCompare(a.inicio));
       const resultado =
         tipo === 'proximas' ? proximas : tipo === 'pasadas' ? pasadas : [...proximas, ...pasadas];
-      return resultado.map((cita) => this.aCitaCliente(cita));
+      return resultado.map((cita) => this.aCitaDetalle(cita));
     });
   }
 
-  cancelar(idCita: number): Observable<CitaCliente> {
+  cancelar(idCita: number): Observable<Cita> {
     return this.responder(() => {
       const cita = this.buscarCita(idCita);
       if (cita.clienteId !== this.usuarioId()) throw new Error('La cita es de otro usuario');
       if (cita.estado === 'CANCELADA') throw new Error('La cita ya estaba cancelada');
       if (new Date(cita.inicio) <= new Date()) throw new Error('La cita ya pasó');
-      return this.aCitaCliente(this.cambiarEstado(idCita, 'CANCELADA'));
+      return this.aCita(this.cambiarEstado(idCita, 'CANCELADA'));
     });
   }
 
@@ -74,14 +68,14 @@ export class CitasService {
     });
   }
 
-  franjasDisponibles(profesionalId: number, fecha: string): Observable<Franja[]> {
+    franjasDisponibles(profesionalId: number, fecha: string): Observable<DisponibilidadReserva> {
     return this.responder(() => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
         throw new Error('La fecha no tiene el formato AAAA-MM-DD');
       }
       this.buscarProfesional(profesionalId);
       const ahora = new Date();
-      return HORAS_FRANJAS.map((hora) => {
+      const franjas = HORAS_FRANJAS.map((hora) => {
         const inicio = new Date(`${fecha}T${String(hora).padStart(2, '0')}:00:00`);
         const fin = new Date(inicio.getTime() + UNA_HORA_MS);
         return {
@@ -90,10 +84,11 @@ export class CitasService {
           ocupada: inicio <= ahora || this.estaOcupada(profesionalId, inicio, fin),
         };
       });
+      return { profesionalId, fecha, franjas };
     });
   }
 
-  crearReserva(datos: NuevaCita): Observable<CitaCliente> {
+    crearReserva(datos: NuevaCitaReserva): Observable<Cita> {
     return this.responder(() => {
       const usuario = this.auth.usuario();
       if (!usuario) throw new Error('No hay sesión iniciada');
@@ -129,7 +124,7 @@ export class CitasService {
         nota: datos.nota,
       };
       this.citas = [...this.citas, nueva];
-      return this.aCitaCliente(nueva);
+      return this.aCita(nueva);
     });
   }
 
@@ -241,7 +236,22 @@ export class CitasService {
     return { idServicio: servicio.idServicio, nombre: servicio.nombre, precio: servicio.precio };
   }
 
-  private aCitaCliente(cita: CitaAgenda): CitaCliente {
+  // La API devuelve la cita "plana": sin servicio ni profesional y sin
+  // los campos extra de la agenda (cliente, dirección, nota).
+  private aCita(cita: CitaAgenda): Cita {
+    return {
+      idCita: cita.idCita,
+      clienteId: cita.clienteId,
+      profesionalId: cita.profesionalId,
+      servicioId: cita.servicioId,
+      inicio: cita.inicio,
+      fin: cita.fin,
+      estado: cita.estado,
+      creadoEn: cita.creadoEn,
+    };
+  }
+
+  private aCitaDetalle(cita: CitaAgenda): CitaDetalle {
     const servicio = SERVICIOS_MOCK.find((s) => s.idServicio === cita.servicioId)!;
     const profesional = this.buscarProfesional(cita.profesionalId);
     return {

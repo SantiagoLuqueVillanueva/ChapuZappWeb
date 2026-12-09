@@ -1,15 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, input } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
-import { Franja } from '../../shared/models/franja.model';
+import { FranjaReserva } from '../../shared/models/franja.model';
 import { Servicio } from '../../shared/models/servicio.model';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
@@ -229,7 +223,7 @@ export class BookingComponent implements OnInit {
   fase: 'formulario' | 'resumen' | 'exito' = 'formulario';
 
   servicios: Servicio[] = [];
-  franjas: Franja[] = [];
+  franjas: FranjaReserva[] = [];
   estadoCarga: 'cargando' | 'error' | 'listo' = 'cargando';
   estadoFranjas: 'sin-fecha' | 'cargando' | 'error' | 'listo' = 'sin-fecha';
   enviando = false;
@@ -290,13 +284,13 @@ export class BookingComponent implements OnInit {
     }
     this.estadoFranjas = 'cargando';
     this.citasService.franjasDisponibles(this.profesionalId, fecha).subscribe({
-      next: (franjas) => {
+            next: (disponibilidad) => {
         if (fecha !== this.form.controls.fecha.value) return;
         const elegida = this.form.controls.franja.value;
-        if (franjas.some((f) => f.inicio === elegida && f.ocupada)) {
+        if (disponibilidad.franjas.some((f) => f.inicio === elegida && f.ocupada)) {
           this.form.controls.franja.setValue('');
         }
-        this.franjas = franjas;
+        this.franjas = disponibilidad.franjas;
         this.estadoFranjas = 'listo';
       },
       error: () => {
@@ -314,7 +308,7 @@ export class BookingComponent implements OnInit {
     return null;
   }
 
-  clasesFranja(franja: Franja): string {
+    clasesFranja(franja: FranjaReserva): string {
     if (franja.ocupada) return 'border-line bg-busy text-busy-text line-through cursor-not-allowed';
     if (this.form.controls.franja.value === franja.inicio) return 'border-ink bg-ink text-white';
     return 'border-line bg-white text-ink hover:border-accent';

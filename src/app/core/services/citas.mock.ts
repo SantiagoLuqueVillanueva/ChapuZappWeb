@@ -1,4 +1,4 @@
-import { CitaAgenda, ProfesionalDeCita } from '../../shared/models/cita.model';
+import { CitaAgenda, ProfesionalDeCitaDetalle } from '../../shared/models/cita.model';
 import { Horario } from '../../shared/models/horario.model';
 import { Servicio } from '../../shared/models/servicio.model';
 import { lunesDe, sumarDias } from '../../features/agenda/fechas';
@@ -23,7 +23,7 @@ function enDias(dias: number, hora: string): string {
   return aIso(sumarDias(HOY, dias), hora);
 }
 
-export interface ProfesionalMock extends ProfesionalDeCita {
+export interface ProfesionalMock extends ProfesionalDeCitaDetalle {
   usuarioId: number;
 }
 
