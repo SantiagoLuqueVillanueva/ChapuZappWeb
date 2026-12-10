@@ -1,81 +1,62 @@
-export interface ServiceItem {
-  id: string;
-  name: string;
-  duration: string;
-  price: number;
+import { Horario } from './horario.model';
+import { Sector } from './sector.model';
+import { Servicio } from './servicio.model';
+
+export interface ServicioResumen {
+  idServicio: number;
+  nombre: string;
+  precio: number;
+  duracionMin: number;
 }
 
-export interface ReviewItem {
-  id: string;
-  author: string;
-  date: string;
-  rating: number;
-  comment: string;
-  hasPhotos?: boolean;
+export interface ProfesionalResumen {
+  idProfesional: number;
+  nombre: string;
+  ciudad: string | null;
+  foto: string | null;
+  sector: Sector;
+  descripcion: string | null;
+  direccion: string | null;
+  valoracionMedia: number;
+  servicios: ServicioResumen[];
 }
 
-export interface RatingBreakdown {
-  stars5: number;
-  stars4: number;
-  stars3: number;
-  stars2: number;
-  stars1: number;
+export interface ProfesionalDetalle {
+  idProfesional: number;
+  nombre: string;
+  telefono: string | null;
+  ciudad: string | null;
+  foto: string | null;
+  sector: Sector;
+  descripcion: string | null;
+  direccion: string | null;
+  valoracionMedia: number;
+  creadoEn: string;
+  servicios: Servicio[];
+  horarios: Horario[];
 }
 
-export interface Professional {
-  id: string;
-  name: string;
-  profession: string;
-  sector: string;
-  experienceYears: number;
-  verified: boolean;
-  rating: number;
-  reviewsCount: number;
-  location: string;
-  distance: string;
-  about: string;
-  specialties: string[];
-  serviceAreas: string[];
-  stats: {
-    experience: string;
-    completedJobs: number;
-    schedule: string;
-  };
-  ratingBreakdown: RatingBreakdown;
-  services: ServiceItem[];
-  reviews: ReviewItem[];
-}
+export type OrdenProfesionales = 'valoracion' | 'nombre' | 'recientes';
 
-export interface SearchProfessional {
-  id: string;
-  name: string;
-  profession: string;
-  sector: string;
-  rating: number;
-  reviewsCount: number;
-  pricePerHour: number;
-  location: string;
-  distance: string;
-  distanceKm: number;
-  verified: boolean;
-}
-
-export type SortOption = 'valoracion' | 'precio' | 'cercania';
-
-export interface SearchParams {
-  query?: string;
+export interface BuscarProfesionalesParams {
+  q?: string;
+  sectorId?: number;
   sector?: string;
-  maxPrice?: number;
-  minRating?: number;
-  sortBy?: SortOption;
+  precioMax?: number;
+  valoracionMin?: number;
+  orden?: OrdenProfesionales;
   page?: number;
-  pageSize?: number;
+  limit?: number;
 }
 
-export interface PagedResult<T> {
-  items: T[];
-  total: number;
+export interface Paginacion {
   page: number;
-  pageSize: number;
+  limit: number;
+  total: number;
   totalPages: number;
+}
+
+export interface ProfesionalesPaginados {
+  data: ProfesionalResumen[];
+  pagination: Paginacion;
 }

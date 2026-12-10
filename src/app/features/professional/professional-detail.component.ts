@@ -1,10 +1,11 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { ProfessionalService } from '../../core/services/professional.service';
-import { Professional, ReviewItem, ServiceItem } from '../../shared/models/professional.model';
+import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { ProfesionalDetalle } from '../../shared/models/professional.model';
+import { Servicio } from '../../shared/models/servicio.model';
 
-type ReviewFilter = 'todas' | 'con-fotos' | '5-estrellas' | 'recientes';
+const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 @Component({
   selector: 'app-professional-detail',
@@ -17,50 +18,53 @@ export class ProfessionalDetailComponent implements OnInit {
 
   private readonly professionalService = inject(ProfessionalService);
 
-  readonly activeTab = signal<'precios' | 'resenas' | 'sobre-mi'>('precios');
-  readonly activeReviewFilter = signal<ReviewFilter>('todas');
-  readonly selectedService = signal<ServiceItem | null>(null);
+  readonly activeTab = signal<'servicios' | 'horario' | 'sobre-mi'>('servicios');
+  readonly selectedService = signal<Servicio | null>(null);
   readonly isLoading = signal(true);
-  readonly simulateError = signal(false);
+  readonly hasError = signal(false);
   readonly selectedDay = signal(15);
   readonly selectedTime = signal('17:00');
 
-  readonly professional = signal<Professional | null>(null);
-
-  readonly filteredReviews = (): ReviewItem[] => {
-    const prof = this.professional();
-    if (!prof) return [];
-    const filter = this.activeReviewFilter();
-    switch (filter) {
-      case 'con-fotos':
-        return prof.reviews.filter((r) => r.hasPhotos);
-      case '5-estrellas':
-        return prof.reviews.filter((r) => r.rating === 5);
-      case 'recientes':
-        return [...prof.reviews].sort((a, b) => b.id.localeCompare(a.id));
-      default:
-        return prof.reviews;
-    }
-  };
+  readonly professional = signal<ProfesionalDetalle | null>(null);
 
   ngOnInit(): void {
-    this.professionalService.getById(this.id()).subscribe({
+    this.cargarProfesional();
+  }
+
+  cargarProfesional(): void {
+    const idProfesional = Number(this.id());
+    if (isNaN(idProfesional) || idProfesional < 1) {
+      this.professional.set(null);
+      this.isLoading.set(false);
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.hasError.set(false);
+    this.professionalService.obtenerPorId(idProfesional).subscribe({
       next: (data) => {
         this.professional.set(data);
+        if (data.servicios.length > 0 && !this.selectedService()) {
+          this.selectedService.set(data.servicios[0]);
+        }
         this.isLoading.set(false);
       },
-      error: () => {
-        this.simulateError.set(true);
+      error: (err: Error) => {
+        if (err.message === 'Profesional no encontrado') {
+          this.professional.set(null);
+        } else {
+          this.hasError.set(true);
+        }
         this.isLoading.set(false);
       },
     });
   }
 
-  selectService(service: ServiceItem): void {
+  selectService(service: Servicio): void {
     this.selectedService.set(service);
   }
 
-  toggleSimulateError(): void {
-    this.simulateError.update((v) => !v);
+  nombreDia(diaSemana: number): string {
+    return DIAS_SEMANA[diaSemana] ?? `Día ${diaSemana}`;
   }
 }
