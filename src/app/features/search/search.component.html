@@ -25,14 +25,14 @@
       <input
         id="search-input"
         type="text"
-        [ngModel]="searchQuery()"
+        [ngModel]="q()"
         (ngModelChange)="onSearchInput($event)"
         (keyup.enter)="onSearchSubmit()"
-        placeholder="¿Qué necesitas arreglar? (ej. cambiar grifo, electricista, pintar salón...)"
+        placeholder="¿Qué necesitas arreglar? (ej. cambiar grifo, electricista, pintar piso...)"
         class="w-full bg-transparent text-body text-ink placeholder:text-muted focus:outline-none"
       />
 
-      @if (searchQuery().length > 0) {
+      @if (q().length > 0) {
         <button
           type="button"
           (click)="clearSearch()"
@@ -59,7 +59,7 @@
           type="button"
           (click)="applyPopularTag(tag)"
           [class]="
-            searchQuery().toLowerCase() === tag.toLowerCase()
+            q().toLowerCase() === tag.toLowerCase()
               ? 'bg-accent text-white font-semibold'
               : 'bg-white border border-line text-ink hover:bg-card'
           "
@@ -74,18 +74,30 @@
   <div class="rounded-3xl border border-line bg-surface p-5 space-y-4">
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-caption font-semibold text-ink mr-2">Sector:</span>
-      @for (sec of sectors; track sec) {
+      <button
+        type="button"
+        (click)="setSector('todos')"
+        [class]="
+          selectedSector() === 'todos'
+            ? 'bg-ink text-white font-semibold'
+            : 'bg-white border border-line text-muted hover:text-ink'
+        "
+        class="rounded-full px-3.5 py-1.5 text-caption transition-colors cursor-pointer"
+      >
+        Todos los sectores
+      </button>
+      @for (sec of sectors(); track sec.idSector) {
         <button
           type="button"
-          (click)="setSector(sec)"
+          (click)="setSector(sec.nombre)"
           [class]="
-            selectedSector() === sec
+            selectedSector().toLowerCase() === sec.nombre.toLowerCase()
               ? 'bg-ink text-white font-semibold'
               : 'bg-white border border-line text-muted hover:text-ink'
           "
-          class="rounded-full px-3.5 py-1.5 text-caption transition-colors cursor-pointer capitalize"
+          class="rounded-full px-3.5 py-1.5 text-caption transition-colors cursor-pointer"
         >
-          {{ sec === 'todos' ? 'Todos los sectores' : sec }}
+          {{ sec.nombre }}
         </button>
       }
     </div>
@@ -96,14 +108,14 @@
           <label for="price-filter" class="text-caption font-semibold text-ink">Precio máx:</label>
           <select
             id="price-filter"
-            [ngModel]="maxPrice()"
+            [ngModel]="precioMax()"
             (ngModelChange)="setMaxPrice(+$event)"
             class="rounded-xl border border-line bg-white px-3 py-1.5 text-caption text-ink focus:outline-none cursor-pointer"
           >
             <option [value]="0">Cualquier precio</option>
-            <option [value]="30">Hasta 30 €/h</option>
-            <option [value]="40">Hasta 40 €/h</option>
-            <option [value]="50">Hasta 50 €/h</option>
+            <option [value]="30">Hasta 30 €</option>
+            <option [value]="40">Hasta 40 €</option>
+            <option [value]="50">Hasta 50 €</option>
           </select>
         </div>
 
@@ -113,7 +125,7 @@
           >
           <select
             id="rating-filter"
-            [ngModel]="minRating()"
+            [ngModel]="valoracionMin()"
             (ngModelChange)="setMinRating(+$event)"
             class="rounded-xl border border-line bg-white px-3 py-1.5 text-caption text-ink focus:outline-none cursor-pointer"
           >
@@ -128,13 +140,13 @@
         <label for="sort-filter" class="text-caption font-semibold text-ink">Ordenar por:</label>
         <select
           id="sort-filter"
-          [ngModel]="sortBy()"
+          [ngModel]="orden()"
           (ngModelChange)="setSortBy($event)"
           class="rounded-xl border border-line bg-white px-3 py-1.5 text-caption text-ink focus:outline-none cursor-pointer"
         >
           <option value="valoracion">Mejor valorados</option>
-          <option value="precio">Precio más económico</option>
-          <option value="cercania">Más cercanos</option>
+          <option value="nombre">Nombre (A-Z)</option>
+          <option value="recientes">Más recientes</option>
         </select>
       </div>
     </div>
@@ -142,21 +154,22 @@
 
   <div class="flex items-center justify-between">
     <p class="text-caption text-muted">
-      Mostrando <span class="font-bold text-ink">{{ result().total }}</span> profesionales
+      Mostrando
+      <span class="font-bold text-ink">{{ result().pagination.total }}</span> profesionales
       disponibles
-      @if (result().total > 0) {
+      @if (result().pagination.total > 0) {
         <span class="text-muted/70">
-          · Página {{ currentPage() }} de {{ result().totalPages }}</span
+          · Página {{ page() }} de {{ result().pagination.totalPages }}</span
         >
       }
     </p>
 
     @if (
-      searchQuery().length > 0 ||
+      q().length > 0 ||
       selectedSector() !== 'todos' ||
-      maxPrice() > 0 ||
-      minRating() > 0 ||
-      sortBy() !== 'valoracion'
+      precioMax() > 0 ||
+      valoracionMin() > 0 ||
+      orden() !== 'valoracion'
     ) {
       <button
         type="button"
@@ -199,7 +212,7 @@
         </div>
       }
     </div>
-  } @else if (result().items.length === 0) {
+  } @else if (result().data.length === 0) {
     <div class="rounded-3xl border border-line bg-surface p-12 text-center space-y-4">
       <div
         class="mx-auto flex size-14 items-center justify-center rounded-full bg-card text-2xl text-accent"
@@ -224,31 +237,31 @@
     </div>
   } @else {
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-      @for (prof of result().items; track prof.id) {
+      @for (prof of result().data; track prof.idProfesional) {
         <app-professional-card [professional]="prof" />
       }
     </div>
 
-    @if (result().totalPages > 1) {
+    @if (result().pagination.totalPages > 1) {
       <nav
         class="flex items-center justify-center gap-2 pt-6"
         aria-label="Paginación de resultados"
       >
         <button
           type="button"
-          (click)="goToPage(currentPage() - 1)"
-          [disabled]="currentPage() === 1"
+          (click)="goToPage(page() - 1)"
+          [disabled]="page() === 1"
           class="rounded-full border border-line bg-white px-4 py-2 text-caption font-medium text-ink transition-colors hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           ← Anterior
         </button>
 
-        @for (page of [].constructor(result().totalPages); track $index) {
+        @for (item of [].constructor(result().pagination.totalPages); track $index) {
           <button
             type="button"
             (click)="goToPage($index + 1)"
             [class]="
-              currentPage() === $index + 1
+              page() === $index + 1
                 ? 'bg-ink text-white font-bold'
                 : 'bg-white border border-line text-muted hover:text-ink'
             "
@@ -260,8 +273,8 @@
 
         <button
           type="button"
-          (click)="goToPage(currentPage() + 1)"
-          [disabled]="currentPage() === result().totalPages"
+          (click)="goToPage(page() + 1)"
+          [disabled]="page() === result().pagination.totalPages"
           class="rounded-full border border-line bg-white px-4 py-2 text-caption font-medium text-ink transition-colors hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           Siguiente →

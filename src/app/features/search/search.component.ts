@@ -2,11 +2,8 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProfessionalService } from '../../core/services/professional.service';
-import {
-  PagedResult,
-  SearchProfessional,
-  SortOption,
-} from '../../shared/models/professional.model';
+import { OrdenProfesionales, ProfesionalesPaginados } from '../../shared/models/professional.model';
+import { Sector } from '../../shared/models/sector.model';
 import { ProfessionalCardComponent } from '../../shared/components/professional-card/professional-card.component';
 
 @Component({
@@ -20,36 +17,27 @@ export class SearchComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly professionalService = inject(ProfessionalService);
 
-  readonly searchQuery = signal('');
+  readonly q = signal('');
   readonly selectedSector = signal('todos');
-  readonly maxPrice = signal(0);
-  readonly minRating = signal(0);
-  readonly sortBy = signal<SortOption>('valoracion');
-  readonly currentPage = signal(1);
-  readonly pageSize = 6;
+  readonly precioMax = signal(0);
+  readonly valoracionMin = signal(0);
+  readonly orden = signal<OrdenProfesionales>('valoracion');
+  readonly page = signal(1);
+  readonly limit = 6;
 
   readonly isLoading = signal(false);
   readonly hasError = signal(false);
+  readonly sectors = signal<Sector[]>([]);
 
-  readonly result = signal<PagedResult<SearchProfessional>>({
-    items: [],
-    total: 0,
-    page: 1,
-    pageSize: 6,
-    totalPages: 1,
+  readonly result = signal<ProfesionalesPaginados>({
+    data: [],
+    pagination: {
+      page: 1,
+      limit: 6,
+      total: 0,
+      totalPages: 1,
+    },
   });
-
-  readonly sectors = [
-    'todos',
-    'Fontanería',
-    'Electricidad',
-    'Pintura',
-    'Cerrajería',
-    'Carpintería',
-    'Climatización',
-    'Reformas',
-    'Jardinería',
-  ];
 
   readonly popularTags = [
     'Cambiar grifo',
@@ -62,24 +50,29 @@ export class SearchComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.professionalService.listarSectores().subscribe({
+      next: (lista) => this.sectors.set(lista),
+    });
+
     this.route.queryParams.subscribe((params) => {
-      if (params['q'] !== undefined) this.searchQuery.set(params['q']);
-      if (params['sector'] && this.sectors.includes(params['sector']))
-        this.selectedSector.set(params['sector']);
-      if (params['precioMax']) {
-        const p = Number(params['precioMax']);
-        this.maxPrice.set(isNaN(p) ? 0 : p);
+      this.q.set(params['q'] ?? '');
+      this.selectedSector.set(params['sector'] || 'todos');
+
+      const p = Number(params['precioMax']);
+      this.precioMax.set(isNaN(p) || p <= 0 ? 0 : p);
+
+      const v = Number(params['valoracionMin']);
+      this.valoracionMin.set(isNaN(v) || v <= 0 ? 0 : v);
+
+      if (params['orden'] && ['valoracion', 'nombre', 'recientes'].includes(params['orden'])) {
+        this.orden.set(params['orden'] as OrdenProfesionales);
+      } else {
+        this.orden.set('valoracion');
       }
-      if (params['minRating']) {
-        const r = Number(params['minRating']);
-        this.minRating.set(isNaN(r) ? 0 : r);
-      }
-      if (params['sort'] && ['valoracion', 'precio', 'cercania'].includes(params['sort']))
-        this.sortBy.set(params['sort'] as SortOption);
-      if (params['page']) {
-        const pageNum = parseInt(params['page'], 10);
-        this.currentPage.set(isNaN(pageNum) || pageNum < 1 ? 1 : pageNum);
-      }
+
+      const pageNum = parseInt(params['page'], 10);
+      this.page.set(isNaN(pageNum) || pageNum < 1 ? 1 : pageNum);
+
       this.fetchResults();
     });
   }
@@ -88,14 +81,14 @@ export class SearchComponent implements OnInit {
     this.isLoading.set(true);
     this.hasError.set(false);
     this.professionalService
-      .search({
-        query: this.searchQuery(),
-        sector: this.selectedSector(),
-        maxPrice: this.maxPrice(),
-        minRating: this.minRating(),
-        sortBy: this.sortBy(),
-        page: this.currentPage(),
-        pageSize: this.pageSize,
+      .buscar({
+        q: this.q(),
+        sector: this.selectedSector() !== 'todos' ? this.selectedSector() : undefined,
+        precioMax: this.precioMax() > 0 ? this.precioMax() : undefined,
+        valoracionMin: this.valoracionMin() > 0 ? this.valoracionMin() : undefined,
+        orden: this.orden(),
+        page: this.page(),
+        limit: this.limit,
       })
       .subscribe({
         next: (data) => {
@@ -110,67 +103,67 @@ export class SearchComponent implements OnInit {
   }
 
   onSearchInput(value: string): void {
-    this.searchQuery.set(value);
-    this.currentPage.set(1);
+    this.q.set(value);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   onSearchSubmit(): void {
-    this.currentPage.set(1);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   clearSearch(): void {
-    this.searchQuery.set('');
-    this.currentPage.set(1);
+    this.q.set('');
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   setSector(sector: string): void {
     this.selectedSector.set(sector);
-    this.currentPage.set(1);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   setMaxPrice(price: number): void {
-    this.maxPrice.set(price);
-    this.currentPage.set(1);
+    this.precioMax.set(price);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   setMinRating(rating: number): void {
-    this.minRating.set(rating);
-    this.currentPage.set(1);
+    this.valoracionMin.set(rating);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
-  setSortBy(sort: SortOption): void {
-    this.sortBy.set(sort);
-    this.currentPage.set(1);
+  setSortBy(orden: OrdenProfesionales): void {
+    this.orden.set(orden);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   goToPage(page: number): void {
-    if (page >= 1 && page <= this.result().totalPages) {
-      this.currentPage.set(page);
+    if (page >= 1 && page <= this.result().pagination.totalPages) {
+      this.page.set(page);
       this.syncUrlParams();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
   applyPopularTag(tag: string): void {
-    this.searchQuery.set(tag);
-    this.currentPage.set(1);
+    this.q.set(tag);
+    this.page.set(1);
     this.syncUrlParams();
   }
 
   resetFilters(): void {
-    this.searchQuery.set('');
+    this.q.set('');
     this.selectedSector.set('todos');
-    this.maxPrice.set(0);
-    this.minRating.set(0);
-    this.sortBy.set('valoracion');
-    this.currentPage.set(1);
+    this.precioMax.set(0);
+    this.valoracionMin.set(0);
+    this.orden.set('valoracion');
+    this.page.set(1);
     this.hasError.set(false);
     this.syncUrlParams();
   }
@@ -181,12 +174,12 @@ export class SearchComponent implements OnInit {
 
   private syncUrlParams(): void {
     const queryParams: Record<string, string | number | null> = {
-      q: this.searchQuery().trim() || null,
+      q: this.q().trim() || null,
       sector: this.selectedSector() !== 'todos' ? this.selectedSector() : null,
-      precioMax: this.maxPrice() > 0 ? this.maxPrice() : null,
-      minRating: this.minRating() > 0 ? this.minRating() : null,
-      sort: this.sortBy() !== 'valoracion' ? this.sortBy() : null,
-      page: this.currentPage() > 1 ? this.currentPage() : null,
+      precioMax: this.precioMax() > 0 ? this.precioMax() : null,
+      valoracionMin: this.valoracionMin() > 0 ? this.valoracionMin() : null,
+      orden: this.orden() !== 'valoracion' ? this.orden() : null,
+      page: this.page() > 1 ? this.page() : null,
     };
 
     void this.router.navigate([], {
