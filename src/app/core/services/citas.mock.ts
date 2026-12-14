@@ -1,7 +1,7 @@
 import { CitaAgenda, ProfesionalDeCitaDetalle } from '../../shared/models/cita.model';
-import { Horario } from '../../shared/models/horario.model';
+import { DiaBloqueado, Horario } from '../../shared/models/horario.model';
 import { Servicio } from '../../shared/models/servicio.model';
-import { lunesDe, sumarDias } from '../../features/agenda/fechas';
+import { aTextoDia, lunesDe, sumarDias } from '../../features/agenda/fechas';
 
 const HOY = new Date();
 const LUNES = lunesDe(HOY);
@@ -235,4 +235,9 @@ export const HORARIO_MOCK: Horario[] = [
   { idHorario: 4, profesionalId: 1, diaSemana: 4, horaInicio: '08:00', horaFin: '20:00' },
   { idHorario: 5, profesionalId: 1, diaSemana: 5, horaInicio: '08:00', horaFin: '20:00' },
   { idHorario: 6, profesionalId: 1, diaSemana: 6, horaInicio: '09:00', horaFin: '14:00' },
+];
+
+// El viernes de la semana que viene, para ver un día bloqueado sin que caduque.
+export const DIAS_BLOQUEADOS_MOCK: DiaBloqueado[] = [
+  { idDiaBloqueado: 1, profesionalId: 1, fecha: aTextoDia(sumarDias(LUNES, 11)), motivo: 'Vacaciones' },
 ];
