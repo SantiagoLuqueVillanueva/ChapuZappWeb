@@ -1,14 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { CitasService } from '../../core/services/citas.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { CitaAgenda, EstadoCita } from '../../shared/models/cita.model';
-import { Horario, TramoHorario } from '../../shared/models/horario.model';
-import { lunesDe, mismoDia, sumarDias } from './fechas';
-import { finDespuesDeInicio } from './horario.validators';
+import { DiaBloqueado, Horario, TramoHorario } from '../../shared/models/horario.model';
+import { aTextoDia, lunesDe, mismoDia, sumarDias } from './fechas';
+import { fechaNoPasada, finDespuesDeInicio, hastaNoAnteriorADesde } from './horario.validators';
 
 const NOMBRES_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
@@ -52,8 +52,10 @@ export class AgendaComponent {
     forkJoin({
       citas: this.citasService.agenda(),
       horario: this.citasService.horario(),
+      bloqueados: this.citasService.diasBloqueados(),
     }).subscribe({
-      next: ({ citas, horario }) => {
+      next: ({ citas, horario, bloqueados }) => {
+        this.diasBloqueados.set(bloqueados);
         this.citas.set(citas);
         this.horario.set(horario);
         this.rellenarFormulario();
@@ -199,5 +201,82 @@ export class AgendaComponent {
   editarHorario(): void {
     this.horarioGuardado.set(false);
     this.editandoHorario.set(true);
+  }
+
+  // ---- Días libres ----
+  diasBloqueados = signal<DiaBloqueado[]>([]);
+  guardandoBloqueo = signal(false);
+  hoyTexto = aTextoDia(new Date());
+
+  proximosBloqueados = computed(() =>
+    this.diasBloqueados().filter((dia) => dia.fecha >= this.hoyTexto),
+  );
+
+  bloqueoForm = this.fb.nonNullable.group(
+    {
+      desde: ['', [Validators.required, fechaNoPasada]],
+      hasta: [''],
+      motivo: ['', Validators.maxLength(200)],
+    },
+    { validators: hastaNoAnteriorADesde },
+  );
+
+  // Una semana sin citas pero con días bloqueados también se dibuja.
+  semanaVacia(): boolean {
+    return this.citasDeLaSemana().length === 0 && !this.dias().some((d) => this.estaBloqueado(d));
+  }
+
+  estaBloqueado(dia: Date): boolean {
+    const fecha = aTextoDia(dia);
+    return this.diasBloqueados().some((d) => d.fecha === fecha);
+  }
+
+  bloquear(): void {
+    if (this.bloqueoForm.invalid) {
+      this.bloqueoForm.markAllAsTouched();
+      return;
+    }
+    const { desde, hasta, motivo } = this.bloqueoForm.getRawValue();
+    const fin = hasta || desde;
+
+    const aceptadas = this.citasAceptadasEntre(desde, fin);
+    if (
+      aceptadas > 0 &&
+      !confirm(
+        `Hay ${aceptadas} cita(s) aceptada(s) en esas fechas y no se cancelan solas. ¿Bloquear igualmente?`,
+      )
+    ) {
+      return;
+    }
+
+    this.guardandoBloqueo.set(true);
+    this.errorAccion.set(null);
+    this.citasService.bloquearDias(desde, fin, motivo.trim() || null).subscribe({
+      next: (bloqueados) => {
+        this.diasBloqueados.set(bloqueados);
+        this.guardandoBloqueo.set(false);
+        this.bloqueoForm.reset();
+      },
+      error: (e: Error) => {
+        this.guardandoBloqueo.set(false);
+        this.errorAccion.set(e.message);
+      },
+    });
+  }
+
+  desbloquear(fecha: string): void {
+    if (!confirm('¿Desbloquear este día?')) return;
+    this.errorAccion.set(null);
+    this.citasService.desbloquearDia(fecha).subscribe({
+      next: (bloqueados) => this.diasBloqueados.set(bloqueados),
+      error: (e: Error) => this.errorAccion.set(e.message),
+    });
+  }
+
+  private citasAceptadasEntre(desde: string, hasta: string): number {
+    return this.citas().filter((cita) => {
+      const fecha = aTextoDia(new Date(cita.inicio));
+      return cita.estado === 'PROGRAMADA' && fecha >= desde && fecha <= hasta;
+    }).length;
   }
 }

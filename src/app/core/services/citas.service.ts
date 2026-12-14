@@ -2,11 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, defer, delay, of, throwError } from 'rxjs';
 import { Cita, CitaAgenda, CitaDetalle, EstadoCita, NuevaCitaReserva, TipoCitas } from '../../shared/models/cita.model';
 import { DisponibilidadReserva } from '../../shared/models/franja.model';
-import { Horario, TramoHorario } from '../../shared/models/horario.model';
+import { DiaBloqueado, Horario, TramoHorario } from '../../shared/models/horario.model';
 import { Servicio } from '../../shared/models/servicio.model';
+import { aTextoDia, sumarDias } from '../../features/agenda/fechas';
 import { AuthService } from './auth.service';
 import {
   CITAS_MOCK,
+  DIAS_BLOQUEADOS_MOCK,
   HORARIO_MOCK,
   PROFESIONALES_MOCK,
   ProfesionalMock,
@@ -24,6 +26,7 @@ export class CitasService {
 
   private citas = [...CITAS_MOCK];
   private horarios = [...HORARIO_MOCK];
+  private bloqueados = [...DIAS_BLOQUEADOS_MOCK];
 
   // Ponlo en true para comprobar que las páginas muestran el error.
   simularError = false;
@@ -164,6 +167,42 @@ export class CitasService {
     });
   }
 
+  // ---- Días bloqueados ----
+
+  diasBloqueados(): Observable<DiaBloqueado[]> {
+    return this.responder(() => this.bloqueadosDe(this.profesionalActual().idProfesional));
+  }
+
+  // Bloquea de "desde" a "hasta", los dos incluidos. Para un solo día, se repite la fecha.
+  // Diferencia con la API (H8): la API bloquea de día en día.
+  bloquearDias(desde: string, hasta: string, motivo: string | null): Observable<DiaBloqueado[]> {
+    return this.responder(() => {
+      const profesionalId = this.profesionalActual().idProfesional;
+      if (desde < aTextoDia(new Date())) throw new Error('No se puede bloquear un día pasado');
+      if (hasta < desde) throw new Error('La fecha de fin es anterior a la de inicio');
+
+      let id = Math.max(0, ...this.bloqueados.map((d) => d.idDiaBloqueado));
+      for (let dia = new Date(`${desde}T00:00:00`); aTextoDia(dia) <= hasta; dia = sumarDias(dia, 1)) {
+        const fecha = aTextoDia(dia);
+        if (!this.estaBloqueado(profesionalId, fecha)) {
+          this.bloqueados = [...this.bloqueados, { idDiaBloqueado: ++id, profesionalId, fecha, motivo }];
+        }
+      }
+      return this.bloqueadosDe(profesionalId);
+    });
+  }
+
+  desbloquearDia(fecha: string): Observable<DiaBloqueado[]> {
+    return this.responder(() => {
+      const profesionalId = this.profesionalActual().idProfesional;
+      if (!this.estaBloqueado(profesionalId, fecha)) throw new Error('Ese día no está bloqueado');
+      this.bloqueados = this.bloqueados.filter(
+        (d) => d.profesionalId !== profesionalId || d.fecha !== fecha,
+      );
+      return this.bloqueadosDe(profesionalId);
+    });
+  }
+
   // ---- Interno ----
 
   // Todas las respuestas pasan por aquí: esperan un poco, como una API,
@@ -222,7 +261,18 @@ export class CitasService {
     return cita.estado !== 'CANCELADA' && new Date(cita.inicio) > new Date();
   }
 
+  private bloqueadosDe(profesionalId: number): DiaBloqueado[] {
+    return this.bloqueados
+      .filter((d) => d.profesionalId === profesionalId)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  }
+
+  private estaBloqueado(profesionalId: number, fecha: string): boolean {
+    return this.bloqueados.some((d) => d.profesionalId === profesionalId && d.fecha === fecha);
+  }
+
   private estaOcupada(profesionalId: number, inicio: Date, fin: Date): boolean {
+    if (this.estaBloqueado(profesionalId, aTextoDia(inicio))) return true;
     return this.citas.some(
       (c) =>
         c.profesionalId === profesionalId &&
@@ -268,3 +318,4 @@ export class CitasService {
     };
   }
 }
+

@@ -51,20 +51,28 @@
           <app-button variant="secondary" size="sm" (click)="irAHoy()">Hoy</app-button>
         </div>
 
-        @if (citasDeLaSemana().length === 0) {
+        @if (semanaVacia()) {
           <p class="rounded-xl bg-card p-6 text-center text-body text-muted">
             No tienes citas esta semana. Tu agenda está vacía.
           </p>
         } @else {
           <div class="grid gap-3 md:grid-cols-7">
             @for (dia of dias(); track dia.getTime()) {
-              <div class="rounded-xl border border-line p-2">
+              <div
+                class="rounded-xl border border-line p-2"
+                [class.bg-card]="estaBloqueado(dia)"
+                [class.border-dashed]="estaBloqueado(dia)"
+              >
                 <p
                   class="mb-2 rounded-full px-2 py-1 text-center text-chip font-medium capitalize text-ink"
                   [class.bg-primary]="esHoy(dia)"
                 >
                   {{ dia | date: 'EEE d' }}
                 </p>
+
+                @if (estaBloqueado(dia)) {
+                  <p class="mb-2 text-center text-caption font-semibold text-red-600">Bloqueado</p>
+                }
 
                 @for (cita of citasDelDia(dia); track cita.idCita) {
                   <button
@@ -85,7 +93,9 @@
                     <span class="block text-muted">{{ cita.clienteNombre }}</span>
                   </button>
                 } @empty {
-                  <p class="text-center text-caption text-muted">Sin citas</p>
+                  @if (!estaBloqueado(dia)) {
+                    <p class="text-center text-caption text-muted">Sin citas</p>
+                  }
                 }
               </div>
             }
@@ -102,6 +112,10 @@
           >
           <span class="flex items-center gap-1"
             ><span class="h-3 w-3 rounded-full bg-busy"></span>Cancelada</span
+          >
+          <span class="flex items-center gap-1"
+            ><span class="h-3 w-3 rounded-full border border-dashed border-line bg-card"></span>Día
+            bloqueado</span
           >
         </div>
       </section>
@@ -134,6 +148,78 @@
           } @empty {
             <p class="text-body text-muted">No tienes solicitudes pendientes.</p>
           }
+        </section>
+
+        <section class="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+          <h2 class="mb-4 font-display text-h2 font-semibold text-ink">Días libres</h2>
+
+          <form [formGroup]="bloqueoForm" (ngSubmit)="bloquear()" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-caption text-muted">
+                Desde
+                <input
+                  type="date"
+                  formControlName="desde"
+                  [min]="hoyTexto"
+                  class="mt-1 w-full rounded-lg border border-line bg-white px-2 py-1.5 text-body text-ink"
+                />
+              </label>
+              <label class="text-caption text-muted">
+                Hasta (opcional)
+                <input
+                  type="date"
+                  formControlName="hasta"
+                  [min]="hoyTexto"
+                  class="mt-1 w-full rounded-lg border border-line bg-white px-2 py-1.5 text-body text-ink"
+                />
+              </label>
+            </div>
+            <label class="block text-caption text-muted">
+              Motivo (opcional)
+              <input
+                type="text"
+                formControlName="motivo"
+                maxlength="200"
+                placeholder="Vacaciones, festivo..."
+                class="mt-1 w-full rounded-lg border border-line bg-white px-2 py-1.5 text-body text-ink"
+              />
+            </label>
+
+            @if (bloqueoForm.controls.desde.touched) {
+              @if (bloqueoForm.controls.desde.hasError('required')) {
+                <p class="text-caption text-red-600">Elige el día que quieres bloquear.</p>
+              } @else if (bloqueoForm.controls.desde.hasError('fechaPasada')) {
+                <p class="text-caption text-red-600">No puedes bloquear un día pasado.</p>
+              }
+            }
+            @if (bloqueoForm.hasError('rangoInvertido')) {
+              <p class="text-caption text-red-600">
+                La fecha de fin no puede ser anterior a la de inicio.
+              </p>
+            }
+
+            <app-button type="submit" [disabled]="guardandoBloqueo()">
+              {{ guardandoBloqueo() ? 'Bloqueando...' : 'Bloquear' }}
+            </app-button>
+          </form>
+
+          <ul class="mt-4 space-y-2 text-body">
+            @for (dia of proximosBloqueados(); track dia.fecha) {
+              <li class="flex items-center justify-between gap-2">
+                <span class="text-ink">
+                  {{ dia.fecha | date: 'EEE d MMM' }}
+                  @if (dia.motivo) {
+                    <span class="text-caption text-muted">· {{ dia.motivo }}</span>
+                  }
+                </span>
+                <app-button variant="secondary" size="sm" (click)="desbloquear(dia.fecha)"
+                  >Desbloquear</app-button
+                >
+              </li>
+            } @empty {
+              <li class="text-muted">No tienes días bloqueados.</li>
+            }
+          </ul>
         </section>
 
         <section class="rounded-2xl border border-line bg-surface p-4 sm:p-6">
