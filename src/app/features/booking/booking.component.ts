@@ -3,6 +3,7 @@ import { Component, OnInit, inject, input } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
+import { mensajeDeError } from '../../core/utils/api-error';
 import { FranjaReserva } from '../../shared/models/franja.model';
 import { Servicio } from '../../shared/models/servicio.model';
 import { ButtonComponent } from '../../shared/components/button/button.component';
@@ -111,7 +112,9 @@ function fechaNoPasada(control: AbstractControl): ValidationErrors | null {
                     </button>
                   }
                 </div>
-                <p class="text-caption text-muted">Las franjas tachadas ya están ocupadas.</p>
+                @if (franjas.length === 0) {
+                  <p class="text-body text-muted">No hay horas libres ese día.</p>
+                }
               }
             </app-form-field>
           </div>
@@ -350,9 +353,9 @@ export class BookingComponent implements OnInit {
           this.enviando = false;
           this.fase = 'exito';
         },
-        error: (e: Error) => {
+        error: (e) => {
           this.enviando = false;
-          this.errorEnvio = e.message;
+          this.errorEnvio = mensajeDeError(e);
         },
       });
   }

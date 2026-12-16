@@ -1,57 +1,33 @@
-import { Injectable } from '@angular/core';
-import { Observable, defer, delay, of, throwError } from 'rxjs';
-import { Conversacion } from '../../shared/models/mensaje.model';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { Conversacion, Mensaje, MensajesPaginados } from '../../shared/models/mensaje.model';
 
-// Datos temporales hasta que la API de mensajes esté lista.
-const CONVERSACIONES_MOCK: Conversacion[] = [
-  {
-    idConversacion: 1,
-    nombre: 'Antonio Ruiz',
-    foto: null,
-    noLeidos: 1,
-    mensajes: [
-      { idMensaje: 1, emisorId: 1, texto: 'Hola Antonio, ¿puedes venir el lunes a revisar una fuga?', creadoEn: '2026-12-07T10:00:00Z' },
-      { idMensaje: 2, emisorId: 2, texto: 'Hola, sí, el lunes a las 9 me viene bien. ¿Me pasas la dirección?', creadoEn: '2026-12-07T10:05:00Z' },
-    ],
-  },
-  {
-    idConversacion: 2,
-    nombre: 'Marta López',
-    foto: null,
-    noLeidos: 0,
-    mensajes: [
-      { idMensaje: 3, emisorId: 1, texto: 'Buenas tardes, necesito un punto de luz nuevo en el salón.', creadoEn: '2026-12-06T16:30:00Z' },
-    ],
-  },
-];
+const CONVERSACIONES = `${environment.apiUrl}/conversaciones`;
 
+// Sigue el contrato de openapi.yaml (SCRUM-80, todavía sin implementar en la API)
 @Injectable({ providedIn: 'root' })
 export class MensajesService {
-  private conversaciones = [...CONVERSACIONES_MOCK];
-
-  // Ponlo en true para comprobar que la página muestra el error.
-  simularError = false;
+  private http = inject(HttpClient);
 
   listar(): Observable<Conversacion[]> {
-    return this.responder(() => this.conversaciones);
+    return this.http.get<Conversacion[]>(CONVERSACIONES);
   }
 
-    enviar(idConversacion: number, texto: string, emisorId: number): Observable<void> {
-    return this.responder(() => {
-      const conversacion = this.conversaciones.find((c) => c.idConversacion === idConversacion)!;
-      conversacion.mensajes.push({
-        idMensaje: Date.now(),
-        emisorId,
-        texto,
-        creadoEn: new Date().toISOString(),
-      });
-    });
+  // La API los devuelve del más reciente al más antiguo; el chat los pinta al revés
+  mensajes(idConversacion: number): Observable<Mensaje[]> {
+    const params = new HttpParams().set('limit', 50);
+    return this.http
+      .get<MensajesPaginados>(`${CONVERSACIONES}/${idConversacion}/mensajes`, { params })
+      .pipe(map((pagina) => [...pagina.data].reverse()));
   }
 
-  // Espera un poco, como una API, y falla si simularError está activado.
-  private responder<T>(accion: () => T): Observable<T> {
-    return defer(() =>
-      this.simularError ? throwError(() => new Error('Error simulado')) : of(accion()),
-    ).pipe(delay(600));
+  enviar(idConversacion: number, texto: string): Observable<Mensaje> {
+    return this.http.post<Mensaje>(`${CONVERSACIONES}/${idConversacion}/mensajes`, { texto });
+  }
+
+  marcarLeidos(idConversacion: number): Observable<void> {
+    return this.http.patch<void>(`${CONVERSACIONES}/${idConversacion}/leidos`, {});
   }
 }
