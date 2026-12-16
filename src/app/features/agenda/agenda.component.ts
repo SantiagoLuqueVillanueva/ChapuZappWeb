@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { CitasService } from '../../core/services/citas.service';
+import { mensajeDeError } from '../../core/utils/api-error';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { CitaAgenda, EstadoCita } from '../../shared/models/cita.model';
 import { DiaBloqueado, Horario, TramoHorario } from '../../shared/models/horario.model';
@@ -49,6 +50,7 @@ export class AgendaComponent {
 
   cargar(): void {
     this.estado.set('cargando');
+    this.errorAccion.set(null);
     forkJoin({
       citas: this.citasService.agenda(),
       horario: this.citasService.horario(),
@@ -61,7 +63,10 @@ export class AgendaComponent {
         this.rellenarFormulario();
         this.estado.set('listo');
       },
-      error: () => this.estado.set('error'),
+      error: (e) => {
+        this.errorAccion.set(mensajeDeError(e));
+        this.estado.set('error');
+      },
     });
   }
 
@@ -105,7 +110,7 @@ export class AgendaComponent {
     this.errorAccion.set(null);
     peticion.subscribe({
       next: (cita) => this.actualizarCita(cita),
-      error: (e: Error) => this.errorAccion.set(e.message),
+      error: (e) => this.errorAccion.set(mensajeDeError(e)),
     });
   }
 
@@ -131,6 +136,7 @@ export class AgendaComponent {
     const textos: Record<EstadoCita, string> = {
       PENDIENTE: 'Pendiente de aceptar',
       PROGRAMADA: 'Confirmada',
+      COMPLETADA: 'Completada',
       CANCELADA: 'Cancelada',
     };
     return textos[estado];
@@ -191,9 +197,9 @@ export class AgendaComponent {
         this.editandoHorario.set(false);
         this.horarioGuardado.set(true);
       },
-      error: (e: Error) => {
+      error: (e) => {
         this.guardandoHorario.set(false);
-        this.errorAccion.set(e.message);
+        this.errorAccion.set(mensajeDeError(e));
       },
     });
   }
@@ -257,9 +263,9 @@ export class AgendaComponent {
         this.guardandoBloqueo.set(false);
         this.bloqueoForm.reset();
       },
-      error: (e: Error) => {
+      error: (e) => {
         this.guardandoBloqueo.set(false);
-        this.errorAccion.set(e.message);
+        this.errorAccion.set(mensajeDeError(e));
       },
     });
   }
@@ -269,7 +275,7 @@ export class AgendaComponent {
     this.errorAccion.set(null);
     this.citasService.desbloquearDia(fecha).subscribe({
       next: (bloqueados) => this.diasBloqueados.set(bloqueados),
-      error: (e: Error) => this.errorAccion.set(e.message),
+      error: (e) => this.errorAccion.set(mensajeDeError(e)),
     });
   }
 

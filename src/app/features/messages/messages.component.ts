@@ -1,14 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { MensajesService } from '../../core/services/mensajes.service';
+import { mensajeDeError } from '../../core/utils/api-error';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { Conversacion, Mensaje } from '../../shared/models/mensaje.model';
 
 @Component({
   selector: 'app-messages',
   standalone: true,
-  imports: [DatePipe, AvatarComponent],
+  imports: [DatePipe, ReactiveFormsModule, AvatarComponent],
   template: `
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 class="font-display text-h1 font-bold text-ink">Mensajes</h1>
@@ -17,7 +19,7 @@ import { Conversacion, Mensaje } from '../../shared/models/mensaje.model';
         <p class="mt-6 text-body text-muted">Cargando tus conversaciones...</p>
       } @else if (estado === 'error') {
         <div class="mt-6 rounded-lg border border-line bg-white p-4">
-          <p class="text-body text-ink">No hemos podido cargar tus mensajes.</p>
+          <p class="text-body text-ink">No hemos podido cargar tus mensajes. {{ mensajeError }}.</p>
           <button
             type="button"
             class="mt-3 rounded-lg bg-ink px-4 py-2.5 font-semibold text-white"
@@ -37,13 +39,13 @@ import { Conversacion, Mensaje } from '../../shared/models/mensaje.model';
                 <button
                   type="button"
                   class="flex w-full items-center gap-3 rounded-lg border border-line bg-white p-3 text-left"
-                  (click)="abierta = c"
+                  (click)="abrir(c)"
                 >
                   <app-avatar [nombre]="c.nombre" [foto]="c.foto" />
                   <span class="min-w-0 flex-1">
                     <span class="block font-semibold text-ink">{{ c.nombre }}</span>
                     <span class="block truncate text-body text-muted">
-                      {{ c.mensajes[c.mensajes.length - 1].texto }}
+                      {{ c.ultimoMensaje?.texto }}
                     </span>
                   </span>
                   @if (c.noLeidos > 0) {
@@ -65,7 +67,7 @@ import { Conversacion, Mensaje } from '../../shared/models/mensaje.model';
               </div>
 
               <ul class="flex h-[50vh] flex-col gap-2 overflow-y-auto p-4">
-                @for (m of abierta.mensajes; track m.idMensaje) {
+                @for (m of mensajes; track m.idMensaje) {
                   <li
                     class="max-w-[80%] rounded-lg px-3 py-2"
                     [class]="esMio(m) ? 'self-end bg-ink text-white' : 'self-start bg-card text-ink'"
@@ -76,17 +78,25 @@ import { Conversacion, Mensaje } from '../../shared/models/mensaje.model';
                 }
               </ul>
 
-              <!-- De momento solo se ve; todavía no envía nada -->
-              <div class="flex gap-2 border-t border-line p-3">
+              @if (errorChat) {
+                <p role="alert" class="px-4 py-2 text-body text-red-600">{{ errorChat }}</p>
+              }
+
+              <form class="flex gap-2 border-t border-line p-3" (submit)="$event.preventDefault(); enviar()">
                 <input
+                  [formControl]="texto"
                   placeholder="Escribe un mensaje"
                   aria-label="Mensaje"
                   class="min-w-0 flex-1 rounded-lg border border-line px-3 py-2.5 text-body"
                 />
-                <button type="button" class="rounded-lg bg-ink px-4 py-2.5 font-semibold text-white">
+                <button
+                  type="submit"
+                  [disabled]="enviando"
+                  class="rounded-lg bg-ink px-4 py-2.5 font-semibold text-white disabled:opacity-50"
+                >
                   Enviar
                 </button>
-              </div>
+              </form>
             } @else {
               <p class="p-6 text-center text-body text-muted">Elige una conversación.</p>
             }
@@ -103,6 +113,11 @@ export class MessagesComponent {
   estado: 'cargando' | 'error' | 'listo' = 'cargando';
   conversaciones: Conversacion[] = [];
   abierta: Conversacion | null = null;
+  mensajes: Mensaje[] = [];
+  texto = new FormControl('', { nonNullable: true });
+  enviando = false;
+  mensajeError = '';
+  errorChat: string | null = null;
 
   constructor() {
     this.cargar();
@@ -115,7 +130,48 @@ export class MessagesComponent {
         this.conversaciones = conversaciones;
         this.estado = 'listo';
       },
-      error: () => (this.estado = 'error'),
+      error: (e) => {
+        this.mensajeError = mensajeDeError(e);
+        this.estado = 'error';
+      },
+    });
+  }
+
+  abrir(conversacion: Conversacion): void {
+    this.abierta = conversacion;
+    this.mensajes = [];
+    this.errorChat = null;
+    this.mensajesService.mensajes(conversacion.idConversacion).subscribe({
+      next: (mensajes) => {
+        // Si mientras tanto se ha abierto otra conversación, se descarta
+        if (this.abierta !== conversacion) return;
+        this.mensajes = mensajes;
+        this.mensajesService.marcarLeidos(conversacion.idConversacion).subscribe({
+          next: () => (conversacion.noLeidos = 0),
+          error: (e) => (this.errorChat = mensajeDeError(e)),
+        });
+      },
+      error: (e) => (this.errorChat = mensajeDeError(e)),
+    });
+  }
+
+  enviar(): void {
+    const conversacion = this.abierta;
+    const texto = this.texto.value.trim();
+    if (!conversacion || !texto || this.enviando) return;
+    this.enviando = true;
+    this.errorChat = null;
+    this.mensajesService.enviar(conversacion.idConversacion, texto).subscribe({
+      next: (mensaje) => {
+        this.enviando = false;
+        this.texto.reset();
+        conversacion.ultimoMensaje = mensaje;
+        if (this.abierta === conversacion) this.mensajes = [...this.mensajes, mensaje];
+      },
+      error: (e) => {
+        this.enviando = false;
+        this.errorChat = mensajeDeError(e);
+      },
     });
   }
 

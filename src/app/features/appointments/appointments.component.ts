@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
+import { mensajeDeError } from '../../core/utils/api-error';
 import { CitaDetalle, TipoCitas } from '../../shared/models/cita.model';
 
 type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
@@ -41,7 +42,7 @@ type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
         <p class="mt-6 text-body text-muted">Cargando tus citas...</p>
       } @else if (estado === 'error') {
         <div class="mt-6 rounded-lg border border-line bg-white p-4">
-          <p class="text-body text-ink">No hemos podido cargar tus citas. Inténtalo de nuevo.</p>
+          <p class="text-body text-ink">No hemos podido cargar tus citas. {{ mensajeError }}.</p>
           <button
             type="button"
             class="mt-3 rounded-lg bg-ink px-4 py-2.5 font-semibold text-white"
@@ -116,7 +117,7 @@ type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
                 role="alert"
                 class="mt-4 rounded-xl border border-red-500 bg-white px-4 py-2 text-body text-red-600"
               >
-                No hemos podido cancelar la cita. Inténtalo de nuevo.
+                No hemos podido cancelar la cita. {{ mensajeError }}.
               </p>
             }
 
@@ -154,6 +155,7 @@ export class AppointmentsComponent {
   citaACancelar: CitaDetalle | null = null;
   cancelando = false;
   errorCancelar = false;
+  mensajeError = '';
 
   clasesEtiqueta: Record<Etiqueta, string> = {
     Pendiente: 'bg-primary-soft text-ink',
@@ -175,8 +177,9 @@ export class AppointmentsComponent {
         this.citas = citas;
         this.estado = 'listo';
       },
-      error: () => {
+      error: (e) => {
         if (pestana !== this.pestana) return;
+        this.mensajeError = mensajeDeError(e);
         this.estado = 'error';
       },
     });
@@ -190,6 +193,7 @@ export class AppointmentsComponent {
   etiqueta(cita: CitaDetalle): Etiqueta {
     if (cita.estado === 'CANCELADA') return 'Cancelada';
     if (cita.estado === 'PENDIENTE') return 'Pendiente';
+    if (cita.estado === 'COMPLETADA') return 'Completada';
     return new Date(cita.inicio) > new Date() ? 'Confirmada' : 'Completada';
   }
 
@@ -214,8 +218,9 @@ export class AppointmentsComponent {
         this.citaACancelar = null;
         this.cargar();
       },
-      error: () => {
+      error: (e) => {
         this.cancelando = false;
+        this.mensajeError = mensajeDeError(e);
         this.errorCancelar = true;
       },
     });

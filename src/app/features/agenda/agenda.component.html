@@ -11,7 +11,7 @@
     <p class="text-body text-muted">Cargando tu agenda...</p>
   } @else if (estado() === 'error') {
     <div class="rounded-2xl border border-line bg-surface p-4 sm:p-6">
-      <p class="text-body text-ink">No hemos podido cargar tu agenda. Inténtalo de nuevo.</p>
+      <p class="text-body text-ink">No hemos podido cargar tu agenda. {{ errorAccion() }}.</p>
       <div class="mt-3">
         <app-button (click)="cargar()">Reintentar</app-button>
       </div>

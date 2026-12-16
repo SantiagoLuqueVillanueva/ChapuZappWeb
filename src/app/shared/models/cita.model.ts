@@ -1,7 +1,7 @@
 import { Servicio } from './servicio.model';
 // Estados de la cita. PROGRAMADA y CANCELADA ya existen en la API.
 // PENDIENTE lo usa la agenda (aceptar/rechazar) y se añade a la base de datos en H7 (SCRUM-96).
-export type EstadoCita = 'PENDIENTE' | 'PROGRAMADA' | 'CANCELADA';
+export type EstadoCita = 'PENDIENTE' | 'PROGRAMADA' | 'CANCELADA' | 'COMPLETADA';
 
 export interface Cita {
   idCita: number;
@@ -17,7 +17,7 @@ export interface Cita {
 export interface CitaAgenda extends Cita {
   clienteNombre: string;
   servicioNombre: string;
-  direccion: string;
+  direccion: string | null;
   nota: string | null;
 }
 
@@ -46,9 +46,7 @@ export interface NuevaCita {
   inicio: string;
 }
 
-// Diferencia con la API (H6): la API todavía no recoge estos dos campos
-// y responde 400 si sobran. Al conectar la API en H9 hay que quitarlos
-// del envío o añadirlos al contrato.
+// Datos de la reserva web: además, dónde se hará el trabajo y qué pasa
 export interface NuevaCitaReserva extends NuevaCita {
   direccion: string;
   nota: string | null;
