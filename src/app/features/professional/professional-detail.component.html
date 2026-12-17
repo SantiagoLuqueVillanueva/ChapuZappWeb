@@ -139,7 +139,7 @@
           </div>
         </div>
 
-        <div class="flex rounded-full border border-line bg-card p-1 max-w-xs">
+        <div class="flex rounded-full border border-line bg-card p-1 max-w-md">
           <button
             type="button"
             (click)="activeTab.set('servicios')"
@@ -151,6 +151,18 @@
             class="flex-1 rounded-full py-1.5 text-center text-caption font-medium transition-all cursor-pointer"
           >
             Precios
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('resenas')"
+            [class]="
+              activeTab() === 'resenas'
+                ? 'bg-white text-ink font-semibold shadow-xs'
+                : 'text-muted hover:text-ink'
+            "
+            class="flex-1 rounded-full py-1.5 text-center text-caption font-medium transition-all cursor-pointer"
+          >
+            Reseñas ({{ totalResenas() }})
           </button>
           <button
             type="button"
@@ -219,6 +231,38 @@
                   </button>
                 </div>
               </div>
+            }
+          </div>
+        }
+
+        @if (activeTab() === 'resenas') {
+          <div class="space-y-3">
+            @if (resenas().length === 0) {
+              <div class="rounded-3xl border border-line bg-white p-6 text-center">
+                <p class="text-caption text-muted">Este profesional todavía no tiene reseñas.</p>
+              </div>
+            } @else {
+              @for (resena of resenas(); track resena.idResena) {
+                <div class="rounded-2xl border border-line bg-white p-5 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1 text-accent text-sm">
+                      @for (estrella of [1, 2, 3, 4, 5]; track estrella) {
+                        <span [class]="estrella <= resena.puntuacion ? 'text-accent' : 'text-line'">
+                          ★
+                        </span>
+                      }
+                    </div>
+                    <span class="text-tiny text-muted">
+                      {{ resena.creadoEn | date: 'dd/MM/yyyy' }}
+                    </span>
+                  </div>
+                  @if (resena.comentario) {
+                    <p class="text-caption text-ink/90 leading-relaxed">{{ resena.comentario }}</p>
+                  } @else {
+                    <p class="text-caption italic text-muted">Sin comentario.</p>
+                  }
+                </div>
+              }
             }
           </div>
         }

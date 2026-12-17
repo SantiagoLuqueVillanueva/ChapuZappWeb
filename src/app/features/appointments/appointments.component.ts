@@ -1,16 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 import { CitasService } from '../../core/services/citas.service';
+import { ProfessionalService } from '../../core/services/professional.service';
 import { mensajeDeError } from '../../core/utils/api-error';
 import { CitaDetalle, TipoCitas } from '../../shared/models/cita.model';
 
 type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
+const MAX_COMENTARIO = 500;
 
 @Component({
   selector: 'app-appointments',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink],
   template: `
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 class="font-display text-h1 font-bold text-ink">Mis citas</h1>
@@ -90,11 +94,23 @@ type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
                 @if (pestana === 'proximas') {
                   <button
                     type="button"
-                    class="rounded-lg border border-line bg-white px-4 py-2 text-body font-semibold text-ink"
+                    class="rounded-lg border border-line bg-white px-4 py-2 text-body font-semibold text-ink cursor-pointer"
                     (click)="pedirCancelar(cita)"
                   >
                     Cancelar
                   </button>
+                } @else if (etiqueta(cita) === 'Completada') {
+                  @if (yaValorada(cita.idCita)) {
+                    <span class="text-caption font-medium text-muted">Valorada</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="rounded-lg bg-ink px-4 py-2 text-body font-semibold text-white hover:opacity-90 cursor-pointer"
+                      (click)="pedirValorar(cita)"
+                    >
+                      Valorar
+                    </button>
+                  }
                 }
               </div>
             </li>
@@ -142,11 +158,121 @@ type Etiqueta = 'Pendiente' | 'Confirmada' | 'Completada' | 'Cancelada';
           </div>
         </div>
       }
+
+      @if (citaAValorar) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
+          <div class="w-full max-w-md rounded-2xl bg-white p-6">
+            <h2 class="font-display text-h2 font-bold text-ink">Valorar servicio</h2>
+            <p class="mt-1 text-body text-muted">
+              {{ citaAValorar.servicio.nombre }} con {{ citaAValorar.profesional.nombre }}
+            </p>
+
+            <div class="mt-5 space-y-2">
+              <p class="font-display text-caption font-semibold text-ink">Puntuación</p>
+              <div
+                class="flex items-center gap-2"
+                role="radiogroup"
+                aria-label="Puntuación de 1 a 5 estrellas"
+              >
+                @for (estrella of [1, 2, 3, 4, 5]; track estrella) {
+                  <button
+                    type="button"
+                    (click)="seleccionarPuntuacion(estrella)"
+                    [attr.aria-label]="estrella + ' estrellas'"
+                    [attr.aria-checked]="puntuacion === estrella"
+                    role="radio"
+                    class="text-3xl transition-transform hover:scale-110 cursor-pointer"
+                    [class]="estrella <= puntuacion ? 'text-accent' : 'text-line'"
+                  >
+                    ★
+                  </button>
+                }
+              </div>
+              @if (errorPuntuacion) {
+                <p role="alert" class="text-caption text-red-600">
+                  Selecciona una puntuación de 1 a 5 estrellas.
+                </p>
+              }
+            </div>
+
+            <div class="mt-5 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label
+                  for="resena-comentario"
+                  class="font-display text-caption font-semibold text-ink"
+                >
+                  Comentario (opcional)
+                </label>
+                <span
+                  class="text-tiny"
+                  [class]="
+                    comentario.length > maxComentario ? 'font-semibold text-red-600' : 'text-muted'
+                  "
+                >
+                  {{ comentario.length }} / {{ maxComentario }}
+                </span>
+              </div>
+              <textarea
+                id="resena-comentario"
+                rows="4"
+                [(ngModel)]="comentario"
+                placeholder="Cuéntanos cómo fue el trabajo..."
+                class="w-full rounded-xl border border-line bg-surface p-3 text-body text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+              ></textarea>
+              @if (comentario.length >= maxComentario) {
+                <p
+                  role="alert"
+                  class="text-caption"
+                  [class]="comentario.length > maxComentario ? 'text-red-600' : 'text-muted'"
+                >
+                  {{
+                    comentario.length > maxComentario
+                      ? 'Has superado el máximo de ' + maxComentario + ' caracteres.'
+                      : 'Has alcanzado el límite de ' + maxComentario + ' caracteres.'
+                  }}
+                </p>
+              }
+            </div>
+
+            @if (errorResena) {
+              <p
+                role="alert"
+                class="mt-4 rounded-xl border border-red-500 bg-white px-4 py-2 text-body text-red-600"
+              >
+                No hemos podido enviar la reseña. {{ mensajeErrorResena }}
+              </p>
+            }
+
+            <div class="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                class="rounded-lg border border-line bg-white px-4 py-2.5 font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                [disabled]="enviandoResena"
+                (click)="cerrarValoracion()"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="rounded-lg bg-ink px-4 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                [disabled]="enviandoResena || comentario.length > maxComentario"
+                (click)="enviarResena()"
+              >
+                {{ enviandoResena ? 'Enviando...' : 'Enviar reseña' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
 export class AppointmentsComponent {
   private citasService = inject(CitasService);
+  private professionalService = inject(ProfessionalService);
+  private authService = inject(AuthService);
+
+  readonly maxComentario = MAX_COMENTARIO;
 
   estado: 'cargando' | 'error' | 'listo' = 'cargando';
   pestana: TipoCitas = 'proximas';
@@ -156,6 +282,14 @@ export class AppointmentsComponent {
   cancelando = false;
   errorCancelar = false;
   mensajeError = '';
+
+  citaAValorar: CitaDetalle | null = null;
+  puntuacion = 0;
+  comentario = '';
+  errorPuntuacion = false;
+  enviandoResena = false;
+  errorResena = false;
+  mensajeErrorResena = '';
 
   clasesEtiqueta: Record<Etiqueta, string> = {
     Pendiente: 'bg-primary-soft text-ink',
@@ -224,5 +358,64 @@ export class AppointmentsComponent {
         this.errorCancelar = true;
       },
     });
+  }
+
+  yaValorada(idCita: number): boolean {
+    return this.professionalService.estaValorada(idCita);
+  }
+
+  pedirValorar(cita: CitaDetalle): void {
+    this.citaAValorar = cita;
+    this.puntuacion = 0;
+    this.comentario = '';
+    this.errorPuntuacion = false;
+    this.errorResena = false;
+    this.mensajeErrorResena = '';
+  }
+
+  cerrarValoracion(): void {
+    this.citaAValorar = null;
+    this.errorPuntuacion = false;
+    this.errorResena = false;
+  }
+
+  seleccionarPuntuacion(estrellas: number): void {
+    this.puntuacion = estrellas;
+    this.errorPuntuacion = false;
+  }
+
+  enviarResena(): void {
+    const cita = this.citaAValorar;
+    if (!cita) return;
+
+    if (this.puntuacion < 1 || this.puntuacion > 5) {
+      this.errorPuntuacion = true;
+      return;
+    }
+
+    if (this.comentario.length > this.maxComentario) {
+      return;
+    }
+
+    this.enviandoResena = true;
+    this.errorResena = false;
+    const clienteId = this.authService.usuario()?.idUsuario ?? 1;
+
+    this.professionalService
+      .crearResena(cita.idCita, cita.profesional.idProfesional, clienteId, {
+        puntuacion: this.puntuacion,
+        comentario: this.comentario.trim() || null,
+      })
+      .subscribe({
+        next: () => {
+          this.enviandoResena = false;
+          this.citaAValorar = null;
+        },
+        error: (e) => {
+          this.enviandoResena = false;
+          this.mensajeErrorResena = mensajeDeError(e);
+          this.errorResena = true;
+        },
+      });
   }
 }
