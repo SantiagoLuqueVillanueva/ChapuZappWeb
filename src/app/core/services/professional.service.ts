@@ -1,171 +1,97 @@
-import { Injectable } from '@angular/core';
-import { Observable, delay, of, throwError } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, catchError, tap, throwError } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import {
   BuscarProfesionalesParams,
-  OrdenProfesionales,
   ProfesionalDetalle,
   ProfesionalesPaginados,
 } from '../../shared/models/professional.model';
 import { NuevaResena, Resena, ResenasPaginadas } from '../../shared/models/resena.model';
 import { Sector } from '../../shared/models/sector.model';
-import {
-  JAVIER_MORENO_DETALLE,
-  PROFESIONALES_DETALLE_MOCK,
-  PROFESIONALES_RESUMEN_MOCK,
-  RESENAS_MOCK,
-  SECTORES_MOCK,
-} from './professional.mock';
 
-const DELAY_MS = 300;
+const PROFESIONALES = `${environment.apiUrl}/profesionales`;
+const SECTORES = `${environment.apiUrl}/sectores`;
+const CITAS = `${environment.apiUrl}/citas`;
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalService {
-  private resenas: Resena[] = [...RESENAS_MOCK];
+  private http = inject(HttpClient);
+  private citasValoradas = new Set<number>();
+
   buscar(params: BuscarProfesionalesParams = {}): Observable<ProfesionalesPaginados> {
-    const q = (params.q ?? '').trim().toLowerCase();
-    const sectorId = params.sectorId;
-    const sector = (params.sector ?? '').trim().toLowerCase();
-    const precioMax = params.precioMax ?? 0;
-    const valoracionMin = params.valoracionMin ?? 0;
-    const orden: OrdenProfesionales = params.orden ?? 'valoracion';
-    const page = params.page ?? 1;
-    const limit = params.limit ?? 10;
+    let httpParams = new HttpParams();
 
-    let resultado = PROFESIONALES_RESUMEN_MOCK.filter((prof) => {
-      if (q) {
-        const enNombre = prof.nombre.toLowerCase().includes(q);
-        const enDescripcion = (prof.descripcion ?? '').toLowerCase().includes(q);
-        const enDireccion = (prof.direccion ?? '').toLowerCase().includes(q);
-        const enSector = prof.sector.nombre.toLowerCase().includes(q);
-        const enServicios = prof.servicios.some((s) => s.nombre.toLowerCase().includes(q));
-        if (!enNombre && !enDescripcion && !enDireccion && !enSector && !enServicios) {
-          return false;
-        }
-      }
+    const q = params.q?.trim();
+    if (q) {
+      httpParams = httpParams.set('q', q);
+    }
+    if (params.sectorId !== undefined) {
+      httpParams = httpParams.set('sectorId', params.sectorId);
+    }
+    const sector = params.sector?.trim();
+    if (sector && sector.toLowerCase() !== 'todos') {
+      httpParams = httpParams.set('sector', sector);
+    }
+    if (params.precioMax !== undefined && params.precioMax > 0) {
+      httpParams = httpParams.set('precioMax', params.precioMax);
+    }
+    if (params.valoracionMin !== undefined && params.valoracionMin > 0) {
+      httpParams = httpParams.set('valoracionMin', params.valoracionMin);
+    }
+    if (params.orden) {
+      httpParams = httpParams.set('orden', params.orden);
+    }
+    if (params.page !== undefined) {
+      httpParams = httpParams.set('page', params.page);
+    }
+    if (params.limit !== undefined) {
+      httpParams = httpParams.set('limit', params.limit);
+    }
 
-      if (sectorId !== undefined && prof.sector.idSector !== sectorId) {
-        return false;
-      }
-
-      if (sector && sector !== 'todos' && prof.sector.nombre.toLowerCase() !== sector) {
-        return false;
-      }
-
-      if (precioMax > 0 && !prof.servicios.some((s) => s.precio <= precioMax)) {
-        return false;
-      }
-
-      if (valoracionMin > 0 && prof.valoracionMedia < valoracionMin) {
-        return false;
-      }
-
-      return true;
-    });
-
-    resultado = [...resultado].sort((a, b) => {
-      if (orden === 'nombre') {
-        return a.nombre.localeCompare(b.nombre, 'es');
-      }
-      if (orden === 'recientes') {
-        return b.idProfesional - a.idProfesional;
-      }
-      return b.valoracionMedia - a.valoracionMedia;
-    });
-
-    const total = resultado.length;
-    const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
-    const safePage = Math.min(Math.max(page, 1), totalPages);
-    const start = (safePage - 1) * limit;
-    const data = resultado.slice(start, start + limit);
-
-    return of({
-      data,
-      pagination: {
-        page: safePage,
-        limit,
-        total,
-        totalPages,
-      },
-    }).pipe(delay(DELAY_MS));
+    return this.http.get<ProfesionalesPaginados>(PROFESIONALES, { params: httpParams });
   }
 
   obtenerPorId(id: number): Observable<ProfesionalDetalle> {
-    const resumen = PROFESIONALES_RESUMEN_MOCK.find((p) => p.idProfesional === id);
-    if (!resumen) {
-      return throwError(() => new Error('Profesional no encontrado'));
-    }
-
-    const detalle = PROFESIONALES_DETALLE_MOCK[id];
-    if (detalle) {
-      return of(detalle).pipe(delay(DELAY_MS));
-    }
-
-    return of({
-      ...JAVIER_MORENO_DETALLE,
-      idProfesional: resumen.idProfesional,
-      nombre: resumen.nombre,
-      ciudad: resumen.ciudad,
-      foto: resumen.foto,
-      sector: resumen.sector,
-      descripcion: resumen.descripcion,
-      direccion: resumen.direccion,
-      valoracionMedia: resumen.valoracionMedia,
-      servicios: resumen.servicios,
-    }).pipe(delay(DELAY_MS));
+    return this.http.get<ProfesionalDetalle>(`${PROFESIONALES}/${id}`).pipe(
+      catchError((err: HttpErrorResponse) => {
+        if (err.status === 404) {
+          return throwError(() => new Error(err.error?.message || 'Profesional no encontrado'));
+        }
+        return throwError(() => err);
+      }),
+    );
   }
 
   listarSectores(): Observable<Sector[]> {
-    const ordenados = [...SECTORES_MOCK].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    return of(ordenados).pipe(delay(DELAY_MS));
+    return this.http.get<Sector[]>(SECTORES);
   }
 
   listarResenas(profesionalId: number, page = 1, limit = 10): Observable<ResenasPaginadas> {
-    const filtradas = this.resenas
-      .filter((r) => r.profesionalId === profesionalId)
-      .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
-
-    const total = filtradas.length;
-    const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
-    const safePage = Math.min(Math.max(page, 1), totalPages);
-    const start = (safePage - 1) * limit;
-    const data = filtradas.slice(start, start + limit);
-
-    return of({
-      data,
-      pagination: {
-        page: safePage,
-        limit,
-        total,
-        totalPages,
-      },
-    }).pipe(delay(DELAY_MS));
+    const params = new HttpParams().set('page', page).set('limit', limit);
+    return this.http.get<ResenasPaginadas>(`${PROFESIONALES}/${profesionalId}/resenas`, {
+      params,
+    });
   }
 
   crearResena(
     citaId: number,
-    profesionalId: number,
-    clienteId: number,
+    _profesionalId: number,
+    _clienteId: number,
     datos: NuevaResena,
   ): Observable<Resena> {
-    if (this.estaValorada(citaId)) {
-      return throwError(() => new Error('Esta cita ya ha sido valorada'));
-    }
-
-    const nueva: Resena = {
-      idResena: this.resenas.reduce((max, r) => Math.max(max, r.idResena), 0) + 1,
-      citaId,
-      clienteId,
-      profesionalId,
-      puntuacion: datos.puntuacion,
-      comentario: datos.comentario,
-      creadoEn: new Date().toISOString(),
-    };
-
-    this.resenas = [nueva, ...this.resenas];
-    return of(nueva).pipe(delay(DELAY_MS));
+    return this.http.post<Resena>(`${CITAS}/${citaId}/resena`, datos).pipe(
+      tap(() => this.citasValoradas.add(citaId)),
+      catchError((err: HttpErrorResponse) => {
+        if (err.status === 409) {
+          this.citasValoradas.add(citaId);
+        }
+        return throwError(() => err);
+      }),
+    );
   }
 
   estaValorada(citaId: number): boolean {
-    return this.resenas.some((r) => r.citaId === citaId);
+    return this.citasValoradas.has(citaId);
   }
 }
