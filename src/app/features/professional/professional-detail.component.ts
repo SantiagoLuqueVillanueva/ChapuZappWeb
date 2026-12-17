@@ -1,8 +1,10 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProfessionalService } from '../../core/services/professional.service';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { ProfesionalDetalle } from '../../shared/models/professional.model';
+import { Resena } from '../../shared/models/resena.model';
 import { Servicio } from '../../shared/models/servicio.model';
 
 const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -10,7 +12,7 @@ const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Vier
 @Component({
   selector: 'app-professional-detail',
   standalone: true,
-  imports: [RouterLink, AvatarComponent],
+  imports: [DatePipe, RouterLink, AvatarComponent],
   templateUrl: './professional-detail.component.html',
 })
 export class ProfessionalDetailComponent implements OnInit {
@@ -18,7 +20,7 @@ export class ProfessionalDetailComponent implements OnInit {
 
   private readonly professionalService = inject(ProfessionalService);
 
-  readonly activeTab = signal<'servicios' | 'horario' | 'sobre-mi'>('servicios');
+  readonly activeTab = signal<'servicios' | 'resenas' | 'horario' | 'sobre-mi'>('servicios');
   readonly selectedService = signal<Servicio | null>(null);
   readonly isLoading = signal(true);
   readonly hasError = signal(false);
@@ -26,6 +28,8 @@ export class ProfessionalDetailComponent implements OnInit {
   readonly selectedTime = signal('17:00');
 
   readonly professional = signal<ProfesionalDetalle | null>(null);
+  readonly resenas = signal<Resena[]>([]);
+  readonly totalResenas = signal(0);
 
   ngOnInit(): void {
     this.cargarProfesional();
@@ -48,6 +52,7 @@ export class ProfessionalDetailComponent implements OnInit {
           this.selectedService.set(data.servicios[0]);
         }
         this.isLoading.set(false);
+        this.cargarResenas(idProfesional);
       },
       error: (err: Error) => {
         if (err.message === 'Profesional no encontrado') {
@@ -56,6 +61,15 @@ export class ProfessionalDetailComponent implements OnInit {
           this.hasError.set(true);
         }
         this.isLoading.set(false);
+      },
+    });
+  }
+
+  private cargarResenas(idProfesional: number): void {
+    this.professionalService.listarResenas(idProfesional).subscribe({
+      next: (resp) => {
+        this.resenas.set(resp.data);
+        this.totalResenas.set(resp.pagination.total);
       },
     });
   }

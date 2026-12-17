@@ -1,4 +1,5 @@
 import { ProfesionalDetalle, ProfesionalResumen } from '../../shared/models/professional.model';
+import { Resena } from '../../shared/models/resena.model';
 import { Sector } from '../../shared/models/sector.model';
 
 export const SECTORES_MOCK: Sector[] = [
@@ -440,3 +441,34 @@ export const PROFESIONALES_RESUMEN_MOCK: ProfesionalResumen[] = [
 export const PROFESIONALES_DETALLE_MOCK: Record<number, ProfesionalDetalle> = {
   1: JAVIER_MORENO_DETALLE,
 };
+
+export const RESENAS_MOCK: Resena[] = [
+  {
+    idResena: 1,
+    citaId: 101,
+    clienteId: 10,
+    profesionalId: 1,
+    puntuacion: 5,
+    comentario:
+      'Muy puntual y limpio. Me explicó todo antes de empezar y el precio fue el acordado.',
+    creadoEn: '2026-10-14T11:30:00.000Z',
+  },
+  {
+    idResena: 2,
+    citaId: 102,
+    clienteId: 11,
+    profesionalId: 1,
+    puntuacion: 5,
+    comentario: 'Arregló la fuga en menos de una hora. Repetiría sin dudarlo.',
+    creadoEn: '2026-09-28T17:15:00.000Z',
+  },
+  {
+    idResena: 3,
+    citaId: 103,
+    clienteId: 12,
+    profesionalId: 1,
+    puntuacion: 4,
+    comentario: 'Vino el mismo día que le escribí. Muy amable y dejó la cocina impecable.',
+    creadoEn: '2026-09-12T10:00:00.000Z',
+  },
+];

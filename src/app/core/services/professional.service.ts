@@ -6,11 +6,13 @@ import {
   ProfesionalDetalle,
   ProfesionalesPaginados,
 } from '../../shared/models/professional.model';
+import { NuevaResena, Resena, ResenasPaginadas } from '../../shared/models/resena.model';
 import { Sector } from '../../shared/models/sector.model';
 import {
   JAVIER_MORENO_DETALLE,
   PROFESIONALES_DETALLE_MOCK,
   PROFESIONALES_RESUMEN_MOCK,
+  RESENAS_MOCK,
   SECTORES_MOCK,
 } from './professional.mock';
 
@@ -18,6 +20,7 @@ const DELAY_MS = 300;
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalService {
+  private resenas: Resena[] = [...RESENAS_MOCK];
   buscar(params: BuscarProfesionalesParams = {}): Observable<ProfesionalesPaginados> {
     const q = (params.q ?? '').trim().toLowerCase();
     const sectorId = params.sectorId;
@@ -114,5 +117,55 @@ export class ProfessionalService {
   listarSectores(): Observable<Sector[]> {
     const ordenados = [...SECTORES_MOCK].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     return of(ordenados).pipe(delay(DELAY_MS));
+  }
+
+  listarResenas(profesionalId: number, page = 1, limit = 10): Observable<ResenasPaginadas> {
+    const filtradas = this.resenas
+      .filter((r) => r.profesionalId === profesionalId)
+      .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+
+    const total = filtradas.length;
+    const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
+    const safePage = Math.min(Math.max(page, 1), totalPages);
+    const start = (safePage - 1) * limit;
+    const data = filtradas.slice(start, start + limit);
+
+    return of({
+      data,
+      pagination: {
+        page: safePage,
+        limit,
+        total,
+        totalPages,
+      },
+    }).pipe(delay(DELAY_MS));
+  }
+
+  crearResena(
+    citaId: number,
+    profesionalId: number,
+    clienteId: number,
+    datos: NuevaResena,
+  ): Observable<Resena> {
+    if (this.estaValorada(citaId)) {
+      return throwError(() => new Error('Esta cita ya ha sido valorada'));
+    }
+
+    const nueva: Resena = {
+      idResena: this.resenas.reduce((max, r) => Math.max(max, r.idResena), 0) + 1,
+      citaId,
+      clienteId,
+      profesionalId,
+      puntuacion: datos.puntuacion,
+      comentario: datos.comentario,
+      creadoEn: new Date().toISOString(),
+    };
+
+    this.resenas = [nueva, ...this.resenas];
+    return of(nueva).pipe(delay(DELAY_MS));
+  }
+
+  estaValorada(citaId: number): boolean {
+    return this.resenas.some((r) => r.citaId === citaId);
   }
 }
