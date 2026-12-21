@@ -1,17 +1,18 @@
-import { Injectable, computed, signal } from '@angular/core';
-import { Observable, delay, of, tap, throwError } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse, RegisterRequest } from '../../shared/models/auth.model';
 import { UpdateMeRequest, Usuario } from '../../shared/models/usuario.model';
-import { errorApi, errorValidacion } from '../utils/api-error';
-import { CUENTAS_MOCK } from './auth.mock';
 
 const CLAVE_TOKEN = 'chapuzapp_token';
 const CLAVE_USUARIO = 'chapuzapp_usuario';
-const RETARDO_MS = 400;
+const AUTH = `${environment.apiUrl}/auth`;
+const YO = `${environment.apiUrl}/users/me`;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private cuentas = [...CUENTAS_MOCK];
+  private http = inject(HttpClient);
 
   private usuarioActual = signal<Usuario | null>(this.leerUsuarioGuardado());
 
@@ -19,56 +20,19 @@ export class AuthService {
   estaLogueado = computed(() => this.usuarioActual() !== null);
 
   login(datos: LoginRequest): Observable<LoginResponse> {
-    const cuenta = this.cuentas.find(
-      (c) => c.usuario.email === datos.email && c.password === datos.password,
-    );
-    if (!cuenta) {
-      return throwError(() => errorApi(401, 'Credenciales inválidas'));
-    }
-    const respuesta: LoginResponse = { token: 'token-simulado', usuario: cuenta.usuario };
-    return of(respuesta).pipe(
-      delay(RETARDO_MS),
-      tap((r) => this.guardarSesion(r)),
-    );
+    return this.http
+      .post<LoginResponse>(`${AUTH}/login`, datos)
+      .pipe(tap((respuesta) => this.guardarSesion(respuesta)));
   }
 
   registro(datos: RegisterRequest): Observable<Usuario> {
-    if (datos.password.length < 8) {
-      return throwError(() =>
-        errorValidacion({ password: ['La contraseña debe tener al menos 8 caracteres'] }),
-      );
-    }
-    if (this.cuentas.some((c) => c.usuario.email === datos.email)) {
-      return throwError(() => errorApi(409, 'Email ya registrado'));
-    }
-    const ahora = new Date().toISOString();
-    const nuevo: Usuario = {
-      idUsuario: this.cuentas.length + 1,
-      nombre: datos.nombre,
-      email: datos.email,
-      rol: datos.rol,
-      telefono: null,
-      ciudad: null,
-      foto: null,
-      creadoEn: ahora,
-    };
-    this.cuentas.push({ usuario: nuevo, password: datos.password });
-    return of(nuevo).pipe(delay(RETARDO_MS));
+    return this.http.post<Usuario>(`${AUTH}/register`, datos);
   }
 
   actualizarPerfil(cambios: UpdateMeRequest): Observable<Usuario> {
-    const actual = this.usuarioActual();
-    if (!actual) {
-      return throwError(() => errorApi(401, 'No autorizado'));
-    }
-    const actualizado: Usuario = { ...actual, ...cambios };
-    return of(actualizado).pipe(
-      delay(RETARDO_MS),
-      tap((u) => {
-        this.usuarioActual.set(u);
-        localStorage.setItem(CLAVE_USUARIO, JSON.stringify(u));
-      }),
-    );
+    return this.http
+      .patch<Usuario>(YO, cambios)
+      .pipe(tap((usuario) => this.guardarUsuario(usuario)));
   }
 
   logout(): void {
@@ -83,12 +47,33 @@ export class AuthService {
 
   private guardarSesion(respuesta: LoginResponse): void {
     localStorage.setItem(CLAVE_TOKEN, respuesta.token);
-    localStorage.setItem(CLAVE_USUARIO, JSON.stringify(respuesta.usuario));
-    this.usuarioActual.set(respuesta.usuario);
+    this.guardarUsuario(respuesta.usuario);
+  }
+
+  private guardarUsuario(usuario: Usuario): void {
+    localStorage.setItem(CLAVE_USUARIO, JSON.stringify(usuario));
+    this.usuarioActual.set(usuario);
   }
 
   private leerUsuarioGuardado(): Usuario | null {
+    const token = localStorage.getItem(CLAVE_TOKEN);
     const guardado = localStorage.getItem(CLAVE_USUARIO);
-    return guardado ? (JSON.parse(guardado) as Usuario) : null;
+    if (!token || !guardado || tokenCaducado(token)) {
+      localStorage.removeItem(CLAVE_TOKEN);
+      localStorage.removeItem(CLAVE_USUARIO);
+      return null;
+    }
+    return JSON.parse(guardado) as Usuario;
+  }
+}
+
+// El JWT es cabecera.payload.firma; el payload es JSON en base64url con exp en segundos
+function tokenCaducado(token: string): boolean {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(payload)) as { exp?: number };
+    return exp !== undefined && exp * 1000 < Date.now();
+  } catch {
+    return true;
   }
 }
