@@ -5,35 +5,16 @@
     </a>
 
     <nav class="hidden items-center gap-8 md:flex" aria-label="Navegación principal">
-      <a
-        routerLink="/"
-        [routerLinkActiveOptions]="{ exact: true }"
-        routerLinkActive="text-ink font-semibold border-b-2 border-ink"
-        class="pb-1 text-body font-medium text-muted transition-colors hover:text-ink"
-      >
-        Inicio
-      </a>
-      <a
-        routerLink="/buscar"
-        routerLinkActive="text-ink font-semibold border-b-2 border-ink"
-        class="pb-1 text-body font-medium text-muted transition-colors hover:text-ink"
-      >
-        Búsqueda
-      </a>
-      <a
-        routerLink="/mis-citas"
-        routerLinkActive="text-ink font-semibold border-b-2 border-ink"
-        class="pb-1 text-body font-medium text-muted transition-colors hover:text-ink"
-      >
-        Citas
-      </a>
-      <a
-        routerLink="/mensajes"
-        routerLinkActive="text-ink font-semibold border-b-2 border-ink"
-        class="pb-1 text-body font-medium text-muted transition-colors hover:text-ink"
-      >
-        Chats
-      </a>
+      @for (enlace of enlaces(); track enlace.ruta) {
+        <a
+          [routerLink]="enlace.ruta"
+          [routerLinkActiveOptions]="{ exact: enlace.ruta === '/' }"
+          routerLinkActive="text-ink font-semibold border-b-2 border-ink"
+          class="pb-1 text-body font-medium text-muted transition-colors hover:text-ink"
+        >
+          {{ enlace.texto }}
+        </a>
+      }
     </nav>
 
     <div class="flex items-center gap-2 sm:gap-3">
@@ -65,14 +46,16 @@
               >
                 Mi perfil
               </a>
-              <a
-                routerLink="/mis-citas"
-                (click)="cerrarMenu()"
-                role="menuitem"
-                class="block px-4 py-2 text-body text-ink hover:bg-card"
-              >
-                Mis citas
-              </a>
+              @if (usuario.rol === 'CLIENTE') {
+                <a
+                  routerLink="/mis-citas"
+                  (click)="cerrarMenu()"
+                  role="menuitem"
+                  class="block px-4 py-2 text-body text-ink hover:bg-card"
+                >
+                  Mis citas
+                </a>
+              }
               @if (usuario.rol === 'PROFESIONAL') {
                 <a
                   routerLink="/agenda"
