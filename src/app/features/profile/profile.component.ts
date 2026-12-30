@@ -33,6 +33,18 @@ export class ProfileComponent {
     ciudad: [this.usuario().ciudad ?? '', Validators.required],
   });
 
+  subiendoFoto = signal(false);
+  errorFoto = signal<string | null>(null);
+
+  constructor() {
+    this.auth.cargarPerfil().subscribe({
+      next: () => {
+        if (this.form.pristine) this.cancelar();
+      },
+      error: () => undefined, // si falla, se queda lo guardado en el navegador
+    });
+  }
+
   error(campo: 'nombre' | 'email' | 'telefono' | 'ciudad'): string | null {
     const control = this.form.controls[campo];
     if (!control.touched || control.valid) return null;
@@ -55,6 +67,22 @@ export class ProfileComponent {
       },
       error: (err: unknown) => this.errorGuardar.set(mensajeDeError(err)),
     });
+  }
+
+  cambiarFoto(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    if (!archivo) return;
+    this.errorFoto.set(null);
+    this.subiendoFoto.set(true);
+    this.auth.cambiarFoto(archivo).subscribe({
+      next: () => this.subiendoFoto.set(false),
+      error: (err: unknown) => {
+        this.subiendoFoto.set(false);
+        this.errorFoto.set(mensajeDeError(err));
+      },
+    });
+    entrada.value = '';
   }
 
   cancelar(): void {

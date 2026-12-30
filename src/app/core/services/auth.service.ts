@@ -35,6 +35,18 @@ export class AuthService {
       .pipe(tap((usuario) => this.guardarUsuario(usuario)));
   }
 
+  cargarPerfil(): Observable<Usuario> {
+    return this.http.get<Usuario>(YO).pipe(tap((usuario) => this.guardarUsuario(usuario)));
+  }
+
+  cambiarFoto(archivo: File): Observable<Usuario> {
+    const datos = new FormData();
+    datos.append('foto', archivo);
+    return this.http
+      .put<Usuario>(`${YO}/foto`, datos)
+      .pipe(tap((usuario) => this.guardarUsuario(usuario)));
+  }
+
   logout(): void {
     localStorage.removeItem(CLAVE_TOKEN);
     localStorage.removeItem(CLAVE_USUARIO);
