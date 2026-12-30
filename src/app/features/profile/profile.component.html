@@ -31,6 +31,27 @@
           }
         </p>
       </div>
+      <div class="flex flex-col items-center gap-2 sm:ml-auto sm:items-end">
+        <label
+          for="perfil-foto"
+          class="cursor-pointer rounded-full border border-ink px-5 py-2 text-body font-medium text-ink hover:bg-primary-soft"
+        >
+          {{ subiendoFoto() ? 'Subiendo...' : 'Cambiar foto' }}
+        </label>
+        <input
+          id="perfil-foto"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          class="sr-only"
+          [disabled]="subiendoFoto()"
+          (change)="cambiarFoto($event)"
+        />
+        @if (errorFoto()) {
+          <p role="alert" class="rounded-xl bg-red-50 px-3 py-1 text-caption text-red-700">
+            {{ errorFoto() }}
+          </p>
+        }
+      </div>
     </section>
 
     <section class="rounded-2xl border border-line bg-surface p-6">
